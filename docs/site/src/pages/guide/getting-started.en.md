@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 
 ## Build from the sources {#sources}
 
-Needs `clang++` (C++20), `cmake >= 3.20` and libutils `>= 4.1.0` (`>= 4.2.0` on Arch).
+Needs `clang++` (C++20), `cmake >= 3.20` and libutils `5.x` (`>= 5.0.0`).
 
 ```bash "Terminal"
 git clone https://github.com/TsukiNi22/xstyle.git && cd xstyle

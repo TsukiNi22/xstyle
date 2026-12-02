@@ -37,7 +37,7 @@ on the `gh-pages` branch, also listed in [my-universe](https://tsukini22.github.
 | Name | Version | Fedora (`dnf`) | Debian/Ubuntu (`apt`) | Arch (`pacman`) |
 | ---- | ------- | -------------- | --------------------- | --------------- |
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
-| `libutils` | `4.x` (`>= 4.1.0`, `>= 4.2.0` on Arch) | `libutils` | `libutils` | `libutils` |
+| `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
 
