@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.2.1): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.3.0): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -435,20 +435,23 @@ Languages: `*` = every file checked.
 | `C-PTR-CHECK` | minor | - | c | Pointer parameter of a non static function dereferenced (p->, p[, *p) before being checked (if (!ptr) return KO;) |
 | `C-FUNC-LENGTH` | minor | - | c | Function body longer than 40 lines of code (empty and comment lines not counted) |
 | `C-NESTING` | minor | - | c | Control blocks (if / for / while / switch / do / else) nested more than 4 levels deep (a bare { } is not a level) |
-| `ASM-HEADER` | minor | ask | asm | Missing file header (the C / C++ one in ; comments: XARTANIA banner, none or a text, asked by --fix) |
-| `ASM-HEADER-FILE` | negligible | auto | asm | @file of the header is not the name of the file |
+| `ASM-HEADER` | minor | ask | asm | Missing file header (;** lines: Edition, File Name, File Description; XARTANIA banner, none or a text, asked by --fix) |
+| `ASM-HEADER-FILE` | negligible | auto | asm | File name of the header (;File Name: / @file) is not the name of the file |
 | `ASM-SECTION-ORDER` | minor | - | asm | Sections not in the order .data, .rodata, .bss, .text |
-| `ASM-SYMBOL-DECL` | minor | - | asm | extern after a section, global not at the start of section .text, global without its label, extern never used |
-| `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4, a local label at its block level and its content (up to its last backward jump) one level more |
+| `ASM-SYMBOL-DECL` | minor | - | asm | global without its label in the file, extern never used (written anywhere) |
+| `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4; a loop label at the level of its code, its body (up to its last backward jump) one more; another local label (.exit) one level less than the code around it |
 | `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column |
 | `ASM-CASE` | negligible | auto | asm | Mnemonic, register, size or directive not in lower case (MOV RAX -> mov rax) |
-| `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case); a static function (not global) starts with _, a global one never does (_start excepted) |
+| `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case) |
 | `ASM-LOCAL-LABEL` | minor | - | asm | Label only jumped to from its function: make it local (.name) |
-| `ASM-CONST-NAME` | minor | - | asm | equ / %define / %assign / %macro name not in UPPER_SNAKE |
-| `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case or named like a register |
+| `ASM-CONST-NAME` | minor | - | asm | equ / %define / %assign constant not in UPPER_SNAKE, %macro not in snake_case / UPPER_SNAKE, alias of a label (exit equ _start.exit) not in snake_case |
+| `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case (no leading _) or named like a register |
 | `ASM-REG-COMMENT` | minor | force | asm | Function label without the comment of its registers (; in: rdi, rsi \| out: rax), written from the registers read / written with --force |
-| `ASM-FALLTHROUGH` | major | - | asm | Function falling through into the next one (its last instruction is not ret / jmp / the exit syscall) |
-| `ASM-CALLEE-SAVED` | major | - | asm | Global function changing rbx, rbp or r12-r15 without push / pop (System V ABI) |
+| `ASM-FALLTHROUGH` | major | - | asm | Function falling through into the next one (its last instruction is not ret / jmp / the exit syscall / a call that never returns) |
+| `ASM-CALLEE-SAVED` | unforgivable | - | asm | Function (_start excepted) changing rbx or r12-r15 without restoring it before a ret, or popping the saved registers in the wrong order (System V ABI) |
+| `ASM-STACK-RESTORE` | unforgivable | - | asm | ret (or tail jmp) with rsp not back at its entry value (push / sub rsp not undone) or rbp changed and not restored |
+| `ASM-STACK-ALIGN` | major | - | asm | call with rsp not 16-byte aligned (System V: rsp + 8 is 16-aligned at the entry of a function, rsp at _start) |
+| `ASM-UNREACHABLE` | major | - | asm | Instructions never run: after ret / jmp / the exit syscall / a call that never returns, before the next label (ud2 / int3 / hlt / nop ignored) |
 | `ASM-FRAME` | major | - | asm | push rbp without pop rbp / leave before a ret, or pop rbp / leave without push rbp |
 | `ASM-FRAME-UNUSED` | negligible | - | asm | Stack frame (push rbp / mov rbp, rsp) of a function using no stack: no other push / pop, no call, no [rbp] / [rsp], rsp unchanged |
 | `ASM-SYSCALL-COMMENT` | minor | auto | asm | mov rax, N of a syscall without the comment of its name (; write), written by --fix |

@@ -26,7 +26,7 @@ Tout autre fichier est ignoré quand un dossier est parcouru ; donné explicitem
 
 - **Headers C** : un `.h` est du C quand tout le projet (sa racine git, sinon le dossier de travail) a des sources `.c` et aucune C++, même quand le header est vérifié seul.
 - **Résultat ignoré** (`CPP-UNCHECKED-RETURN` / `C-UNCHECKED-RETURN`) : les fonctions libres déclarées dans le projet sont lues dans ses sources une fois par lancement, plus une liste libc / POSIX ; `(void)f(x);` ignore un résultat volontairement.
-- **Assembleur** : un label local (`.loop`) ouvre un bloc jusqu'à son dernier saut arrière (sinon jusqu'au label suivant), son contenu un niveau plus loin ; une fonction est un label de code qui n'est pas seulement une cible de saut ; les fonctions statiques (pas `global`) commencent par `_`.
+- **Assembleur** : un label de boucle (`.loop`, cible d'un saut arrière) est au niveau de son code, son corps un niveau plus loin jusqu'à son dernier saut arrière ; un autre label local (`.exit`) est un niveau moins loin que le code autour. Une fonction est un label de code qui n'est pas seulement une cible de saut. La pile est suivie chemin par chemin depuis l'entrée de chaque fonction : `ASM-STACK-ALIGN` à chaque `call`, `ASM-STACK-RESTORE` / `ASM-CALLEE-SAVED` à chaque `ret`.
 - **Tests Rust** : le module `#[cfg(test)]`, `tests/`, `benches/` et `examples/` peuvent faire `unwrap` et `panic`.
 - **Templates** : un fichier avec des placeholders `{{NAME}}` n'est pas encore du code valide, seules les règles génériques y sont vérifiées.
 - **Chemins ignorés** : dossiers cachés, `build*`, `cmake-build-*`, `third_party`, `extern`, `vendor`, `node_modules` et les fichiers `generated_*` ; `-e` en ajoute.

@@ -20,6 +20,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.3.0 - 2026-12-10
+### Added
+- **[MAJOR]** Assembly stack analysis, followed path by path from the entry of each function (the macros of the file expanded, the `equ` / `%define` / `%assign` constants evaluated, the labels exported through `global` / `equ` followed too):
+  - `ASM-STACK-ALIGN` (major): `call` with rsp not 16-byte aligned (System V: rsp + 8 aligned at the entry of a function, rsp at `_start`)
+  - `ASM-STACK-RESTORE` (unforgivable): `ret` / tail `jmp` with rsp not back at its entry value, or rbp changed and not restored
+- `ASM-UNREACHABLE` (major): instructions after `ret` / `jmp` / the exit syscall / a call that never returns, before the next label (`ud2`, `int3`, `hlt`, `nop` ignored)
+- The `;**` assembly header (`;Edition:` / `;File Name:` / `;File Description:`, the values behind `;**  `) is accepted and written by `--fix`
+
+### Changed
+- **[MAJOR]** `ASM-CALLEE-SAVED` is unforgivable and checks every function (`_start` excepted) path by path: rbx / r12-r15 changed and not restored before a `ret` (a `mov` to the stack counts as a save), the saved registers popped in the wrong order
+- `ASM-INDENT`: a loop label sits at the level of its code, its body one level more; another local label (`.exit`) one level less than the code around it
+- `ASM-CONST-NAME`: a `%macro` may be snake_case or UPPER_SNAKE, a label alias (`exit equ _start.exit`) is snake_case
+- `ASM-DATA-NAME`: a leading `_` is reported with the name to use (`_argc` -> `argc`)
+- `ASM-FALLTHROUGH` / `ASM-FRAME`: a call that never returns ends a function, `enter` makes the stack frame
+
+### Removed
+- `ASM-LABEL-NAME`: the `_` prefix of the static functions (and its absence on the global ones) is no longer required
+- `ASM-SYMBOL-DECL`: no order of `extern` / `global` any more (only a `global` without its label and an `extern` never used)
+
 ## v1.2.1 - 2026-11-27
 ### Fixed
 - A member function with an attribute after its qualifiers (`const _lifetimebound {...}`, `const [[clang::lifetimebound]] {...}`) was taken for a declaration without body: `CPP-CLASS-BLOCK` reported it and the checks of the function bodies skipped it
