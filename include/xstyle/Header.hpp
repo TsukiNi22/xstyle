@@ -29,6 +29,7 @@ namespace xstyle { // namespace start
 _cold _nodiscard bool banner_available(void); // false when built without the font
 _cold _nodiscard std::vector<std::string> render_banner(const std::string& text); // ANSI Shadow, no trailing space
 _cold _nodiscard std::vector<std::string> make_header(const std::string& file, const std::string& banner, const std::string& description); // banner: none | default | <text>
+_cold _nodiscard std::vector<std::string> make_line_header(const std::string& file, const std::string& banner, const std::string& description, const std::string& mark); // ;** header of the assembly (mark: ; or #)
 
 } // namespace end
 #endif /* HEADER_H */

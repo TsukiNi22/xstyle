@@ -122,3 +122,22 @@ _cold std::vector<std::string> xstyle::make_header(const std::string& file, cons
     header.push_back("\\**************************************************************/");
     return header;
 }
+
+_cold std::vector<std::string> xstyle::make_line_header(const std::string& file, const std::string& banner, const std::string& description, const std::string& mark)
+{
+    // The C header with its lines behind the comment mark, the values behind mark + "**  " (the header of the nvim configuration)
+    std::vector<std::string> header = xstyle::make_header(file, banner, description);
+    std::vector<std::string> lines = {mark + std::string(62, '*') + mark};
+    for (std::size_t i = 1; i + 1 < header.size(); ++i) {
+        const std::string& line = header[i];
+        if (line.starts_with("##  @date ")) {
+            std::string date = line.substr(10);
+            if (const std::size_t at = date.find("@author "); at != std::string::npos) date.erase(at, 8);
+            lines.push_back(mark + "**  " + date);
+        } else if (line.starts_with("##  @file ")) lines.push_back(mark + "**  " + line.substr(10));
+        else if (line.starts_with("##  ")) lines.push_back(mark + "**  " + line.substr(4));
+        else lines.push_back(xstyle::is_blank(line) ? mark : mark + line);
+    }
+    lines.push_back(lines.front());
+    return lines;
+}

@@ -452,10 +452,8 @@ _cold std::vector<xstyle::AppliedFix> xstyle::Core::header_(const xstyle::Checke
         banner = "none";
     }
 
-    std::vector<std::string> header = xstyle::make_header(source.getPath().filename().string(), banner, description);
-    if (assembly) // the same header in ; comments
-        for (std::size_t i = 0; i < header.size(); ++i)
-            header[i] = i == 0 || i + 1 == header.size() ? ";" + std::string(header[i].size() - 1, '*') : xstyle::is_blank(header[i]) ? ";" : "; " + header[i];
+    const std::string file = source.getPath().filename().string();
+    std::vector<std::string> header = assembly ? xstyle::make_line_header(file, banner, description, source.isGas() ? "#" : ";") : xstyle::make_header(file, banner, description);
     header.push_back("");
     source.apply({xstyle::Fix{xstyle::FixKind::Replace, 0, 0, header, false}});
     return {xstyle::AppliedFix{code, 1, {}, header}};
