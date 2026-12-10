@@ -101,6 +101,26 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global first\\n\\nfirst:\\n    mov rax, 1\\n    syscall\\n\\n_second:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-FALLTHROUGH,ASM-SYSCALL-COMMENT $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.AsmRules PROPERTIES PASS_REGULAR_EXPRESSION "5:5 ASM-SYSCALL-COMMENT.*6:5 ASM-FALLTHROUGH.*= 2 issues")
+    # Assembly stack: call not 16-byte aligned, saved registers popped in the wrong order, a path leaving a push behind
+    add_test(NAME Cli.AsmStack
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f, g\\n    extern h\\n\\nf:\\n    push r12\\n    push r13\\n    call h\\n    pop r12\\n    pop r13\\n    ret\\n\\ng:\\n    push rbx\\n    test rdi, rdi\\n    jz .exit\\n    pop rbx\\n.exit:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-STACK-ALIGN,ASM-STACK-RESTORE,ASM-CALLEE-SAVED $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmStack PROPERTIES PASS_REGULAR_EXPRESSION "8:5 ASM-STACK-ALIGN.*9:5 ASM-CALLEE-SAVED.*10:5 ASM-CALLEE-SAVED.*19:5 ASM-STACK-RESTORE.*= 4 issues")
+    # Assembly: a callee-saved register changed and not restored, restored through a mov to the stack (not reported)
+    add_test(NAME Cli.AsmCalleeSaved
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f, g\\n\\nf:\\n    mov rbx, rdi\\n    ret\\n\\ng:\\n    sub rsp, 8\\n    mov [rsp], r12\\n    mov r12, rdi\\n    mov r12, [rsp]\\n    add rsp, 8\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-CALLEE-SAVED,ASM-STACK-RESTORE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmCalleeSaved PROPERTIES PASS_REGULAR_EXPRESSION "6:5 ASM-CALLEE-SAVED.*rbx.*= 1 issues")
+    # Assembly: instructions never run after a ret, ud2 after the exit syscall not reported
+    add_test(NAME Cli.AsmUnreachable
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f, g\\n\\nf:\\n    mov eax, 60\\n    syscall\\n    ud2\\n\\ng:\\n    xor eax, eax\\n    ret\\n    mov eax, 1\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-UNREACHABLE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmUnreachable PROPERTIES PASS_REGULAR_EXPRESSION "12:5 ASM-UNREACHABLE.*= 1 issues")
+    # Assembly header: the ;** header of the file accepted, its file name checked
+    add_test(NAME Cli.AsmHeader
+        COMMAND sh -c "d=$(mktemp -d) && printf ';****;\\n;File Name:\\n;**  g.asm\\n;****;\\n\\nsection .text\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-HEADER,ASM-HEADER-FILE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmHeader PROPERTIES PASS_REGULAR_EXPRESSION "3:6 ASM-HEADER-FILE.*= 1 issues")
     # Suppression comments: off / on region, ignore-next N, skip-file (not counted)
     add_test(NAME Cli.Directives
         COMMAND sh -c "d=$(mktemp -d) && printf 'a = 1  \\n# xstyle: off G-TRAILING\\nb = 2  \\n# xstyle: on\\nc = 3  \\n# xstyle: ignore-next 2\\nd = 4  \\ne = 5  \\nf = 6  \\n' > $d/f.py && printf '# xstyle: skip-file\\nx = 1  \\n' > $d/g.py && $0 --rtk --r34 -c G-TRAILING $d; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
