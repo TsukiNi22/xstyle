@@ -26,7 +26,7 @@ Any other file is skipped when a directory is scanned; given explicitly, it gets
 
 - **C headers**: a `.h` is C when the whole project (its git root, else the working directory) has `.c` sources and no C++ ones, even when the header is checked alone.
 - **Ignored result** (`CPP-UNCHECKED-RETURN` / `C-UNCHECKED-RETURN`): the free functions declared in the project are read from its sources once per run, plus a libc / POSIX list; `(void)f(x);` ignores a result on purpose.
-- **Assembly**: a local label (`.loop`) opens a block up to its last backward jump (else up to the next label), its content one level more; a function is a code label that is not only jumped to; the static functions (not `global`) start with `_`.
+- **Assembly**: a loop label (`.loop`, target of a backward jump) sits at the level of its code, its body one level more up to its last backward jump; another local label (`.exit`) sits one level less than the code around it. A function is a code label that is not only jumped to. The stack is followed path by path from each function entry: `ASM-STACK-ALIGN` at each `call`, `ASM-STACK-RESTORE` / `ASM-CALLEE-SAVED` at each `ret`.
 - **Rust tests**: the `#[cfg(test)]` module, `tests/`, `benches/` and `examples/` may `unwrap` and `panic`.
 - **Templates**: a file with `{{NAME}}` placeholders is not valid code yet, only the generic rules are checked there.
 - **Skipped paths**: hidden folders, `build*`, `cmake-build-*`, `third_party`, `extern`, `vendor`, `node_modules` and the `generated_*` files; `-e` adds more.
