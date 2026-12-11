@@ -121,6 +121,21 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf ';****;\\n;File Name:\\n;**  g.asm\\n;****;\\n\\nsection .text\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-HEADER,ASM-HEADER-FILE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.AsmHeader PROPERTIES PASS_REGULAR_EXPRESSION "3:6 ASM-HEADER-FILE.*= 1 issues")
+    # Assembly %include: the macros / constants of an include file (found under include/*/ of the repository) followed by the stack analysis, a macro of the file using one too
+    add_test(NAME Cli.AsmInclude
+        COMMAND sh -c "d=$(mktemp -d) && mkdir -p $d/.git $d/include/p/utils $d/src && printf '%%define PAD 8\\n%%macro pad 0\\n    sub rsp, PAD\\n%%endmacro\\n%%macro unpad 0\\n    add rsp, PAD\\n%%endmacro\\n' > $d/include/p/utils/m.inc && printf '%%include \\047utils/m.inc\\047\\n\\n%%macro inner 0\\n    pad\\n%%endmacro\\n\\nsection .text\\n    global f, g, k\\n    extern h\\n\\nf:\\n    pad\\n    call h\\n    unpad\\n    ret\\n\\ng:\\n    inner\\n    call h\\n    unpad\\n    ret\\n\\nk:\\n    call h\\n    ret\\n' > $d/src/f.asm && $0 --rtk --r34 -c ASM-STACK-ALIGN,ASM-STACK-RESTORE $d/src/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmInclude PROPERTIES PASS_REGULAR_EXPRESSION "24:5 ASM-STACK-ALIGN.*= 1 issues")
+    # Assembly trailing comments: up to 3 columns apart minor, 4 negligible, 5 or more another block (not reported)
+    add_test(NAME Cli.AsmCommentAlign
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f\\n\\nf:\\n    mov eax, 1 ; a\\n    mov ecx, 2  ; b\\n\\n    mov eax, 1 ; a\\n    mov ecx, 2     ; b\\n\\n    mov eax, 1 ; a\\n    mov ecx, 2          ; b\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-COMMENT-ALIGN $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmCommentAlign PROPERTIES PASS_REGULAR_EXPRESSION "5:16 ASM-COMMENT-ALIGN m.*8:16 ASM-COMMENT-ALIGN n.*= 2 issues")
+    # Assembly names: a leading / trailing _ allowed, %assign / %define / %macro in snake_case or UPPER_SNAKE, equ in UPPER_SNAKE; a comment alone not indented
+    add_test(NAME Cli.AsmNames
+        COMMAND sh -c "d=$(mktemp -d) && printf '%%assign _index 0\\n%%define name_ 1\\n%%macro _set_args 0\\n%%endmacro\\n_SIZE equ 8\\nlower equ 1\\nMixed_Name equ 2\\n\\nsection .text\\n    global f\\n\\n    ;jmp f\\nf:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-CONST-NAME,ASM-INDENT $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmNames PROPERTIES PASS_REGULAR_EXPRESSION "6:1 ASM-CONST-NAME.*7:1 ASM-CONST-NAME.*= 2 issues")
     # Suppression comments: off / on region, ignore-next N, skip-file (not counted)
     add_test(NAME Cli.Directives
         COMMAND sh -c "d=$(mktemp -d) && printf 'a = 1  \\n# xstyle: off G-TRAILING\\nb = 2  \\n# xstyle: on\\nc = 3  \\n# xstyle: ignore-next 2\\nd = 4  \\ne = 5  \\nf = 6  \\n' > $d/f.py && printf '# xstyle: skip-file\\nx = 1  \\n' > $d/g.py && $0 --rtk --r34 -c G-TRAILING $d; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
