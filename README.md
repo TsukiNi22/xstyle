@@ -439,18 +439,18 @@ Languages: `*` = every file checked.
 | `ASM-HEADER-FILE` | negligible | auto | asm | File name of the header (;File Name: / @file) is not the name of the file |
 | `ASM-SECTION-ORDER` | minor | - | asm | Sections not in the order .data, .rodata, .bss, .text |
 | `ASM-SYMBOL-DECL` | minor | - | asm | global without its label in the file, extern never used (written anywhere) |
-| `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4; a loop label at the level of its code, its body (up to its last backward jump) one more; another local label (.exit) one level less than the code around it |
-| `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column |
+| `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4; a loop label at the level of its code, its body (up to its last backward jump) one more; another local label (.exit) one level less than the code around it; a comment alone on its line is not checked |
+| `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column (up to 3 columns apart: minor; a gap of 5 columns or more starts another block) |
 | `ASM-CASE` | negligible | auto | asm | Mnemonic, register, size or directive not in lower case (MOV RAX -> mov rax) |
 | `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case) |
 | `ASM-LOCAL-LABEL` | minor | - | asm | Label only jumped to from its function: make it local (.name) |
-| `ASM-CONST-NAME` | minor | - | asm | equ / %define / %assign constant not in UPPER_SNAKE, %macro not in snake_case / UPPER_SNAKE, alias of a label (exit equ _start.exit) not in snake_case |
+| `ASM-CONST-NAME` | minor | - | asm | equ constant not in UPPER_SNAKE, %define / %assign / %macro not in snake_case / UPPER_SNAKE (a leading / trailing _ allowed), alias of a label (exit equ _start.exit) not in snake_case |
 | `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case (no leading _) or named like a register |
 | `ASM-REG-COMMENT` | minor | force | asm | Function label without the comment of its registers (; in: rdi, rsi \| out: rax), written from the registers read / written with --force |
 | `ASM-FALLTHROUGH` | major | - | asm | Function falling through into the next one (its last instruction is not ret / jmp / the exit syscall / a call that never returns) |
 | `ASM-CALLEE-SAVED` | unforgivable | - | asm | Function (_start excepted) changing rbx or r12-r15 without restoring it before a ret, or popping the saved registers in the wrong order (System V ABI) |
 | `ASM-STACK-RESTORE` | unforgivable | - | asm | ret (or tail jmp) with rsp not back at its entry value (push / sub rsp not undone) or rbp changed and not restored |
-| `ASM-STACK-ALIGN` | major | - | asm | call with rsp not 16-byte aligned (System V: rsp + 8 is 16-aligned at the entry of a function, rsp at _start) |
+| `ASM-STACK-ALIGN` | major | - | asm | call with rsp not 16-byte aligned (System V: rsp + 8 is 16-aligned at the entry of a function, rsp at _start); the macros and constants of the %include files are followed |
 | `ASM-UNREACHABLE` | major | - | asm | Instructions never run: after ret / jmp / the exit syscall / a call that never returns, before the next label (ud2 / int3 / hlt / nop ignored) |
 | `ASM-FRAME` | major | - | asm | push rbp without pop rbp / leave before a ret, or pop rbp / leave without push rbp |
 | `ASM-FRAME-UNUSED` | negligible | - | asm | Stack frame (push rbp / mov rbp, rsp) of a function using no stack: no other push / pop, no call, no [rbp] / [rsp], rsp unchanged |
