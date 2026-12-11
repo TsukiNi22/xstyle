@@ -16,6 +16,7 @@ File Description:
 #include "xstyle/Tools.hpp"
 #include <unordered_map>
 #include <unordered_set>
+#include <filesystem>
 #include <functional>
 #include <algorithm>
 #include <optional>
@@ -63,6 +64,15 @@ struct AsmFunction {
 
 // Values of the constants of the file (equ / %define / %assign)
 using Constants = std::unordered_map<std::string, long>;
+
+// Macros of the file and of its %include files: name (lower case) -> its instruction lines
+using Macros = std::unordered_map<std::string, std::vector<AsmLine>>;
+
+// What the %include files of a file give (their own %include followed too)
+struct Included {
+    Constants constants;
+    Macros macros;
+};
 
 // A callee-saved register at a point of a function: its entry value, changed, or not known
 enum class Saved {
@@ -140,10 +150,16 @@ _hot static std::vector<std::string> registers_in_(const std::string& operand) /
     return found;
 }
 
-_hot static bool snake_(const std::string& name)
+_hot static bool snake_(const std::string& name) // snake_case, leading / trailing _ included (_index, name_)
 {
-    static const std::regex snake(R"(^_?[a-z][a-z0-9_]*$)");
+    static const std::regex snake(R"(^_*[a-z][a-z0-9_]*$)");
     return std::regex_match(name, snake);
+}
+
+_hot static bool upper_snake_(const std::string& name) // UPPER_SNAKE, leading / trailing _ included (_INDEX, NAME_)
+{
+    static const std::regex upper(R"(^_*[A-Z][A-Z0-9_]*$)");
+    return std::regex_match(name, upper);
 }
 
 _hot static std::string to_snake_(const std::string& name)
@@ -457,9 +473,8 @@ _hot static std::vector<AsmLine> parse_(const xstyle::SourceFile& file)
     return lines;
 }
 
-_hot static Constants constants_(const std::vector<AsmLine>& lines) // NAME equ / %define / %assign with a known value
+_hot static Constants constants_(const std::vector<AsmLine>& lines, Constants constants) // NAME equ / %define / %assign with a known value, added to constants
 {
-    Constants constants;
     for (const AsmLine& line: lines) {
         if (line.macro) continue;
         std::string name;
@@ -477,6 +492,67 @@ _hot static Constants constants_(const std::vector<AsmLine>& lines) // NAME equ 
         if (!name.empty() && name.find('(') == std::string::npos && evaluate_(value, constants, number)) constants[name] = number;
     }
     return constants;
+}
+
+_hot static Macros macros_(const std::vector<AsmLine>& lines) // %macro name ... %endmacro -> its instruction lines
+{
+    Macros macros;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].kind != Kind::Preprocessor || (lines[i].word != "%macro" && lines[i].word != "%imacro")) continue;
+        const std::string name = lower_(lines[i].argument.substr(0, lines[i].argument.find_first_of(" \t")));
+        std::vector<AsmLine>& body = macros[name];
+        body.clear(); // defined again: the last one
+        for (std::size_t k = i + 1; k < lines.size() && !(lines[k].kind == Kind::Preprocessor && lines[k].word == "%endmacro"); ++k)
+            if (!lines[k].mnemonic.empty()) body.push_back(lines[k]);
+    }
+    return macros;
+}
+
+_hot static std::optional<std::filesystem::path> include_path_(const std::string& name, const std::filesystem::path& from, const std::filesystem::path& checked)
+{
+    // NASM looks in the current directory and its -I directories, not known here: the directory of the including file, then each directory
+    // from the checked file up to the root of its repository (.git), with its include/, include/*/ and inc/ sub-directories
+    std::error_code error;
+    std::vector<std::filesystem::path> bases = {from.parent_path()};
+    std::filesystem::path dir = checked.parent_path();
+    for (std::size_t depth = 0; depth < 16 && !dir.empty(); ++depth) {
+        bases.push_back(dir);
+        bases.push_back(dir / "include");
+        for (std::filesystem::directory_iterator it(dir / "include", error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
+            if (it->is_directory(error)) bases.push_back(it->path());
+        error.clear();
+        bases.push_back(dir / "inc");
+        if (std::filesystem::exists(dir / ".git", error) || dir == dir.parent_path()) break;
+        dir = dir.parent_path();
+    }
+    for (const std::filesystem::path& base: bases)
+        if (std::filesystem::is_regular_file(base / name, error)) return base / name;
+    return std::nullopt;
+}
+
+_hot static void included_(const std::vector<AsmLine>& lines, const std::vector<std::string>& text, const std::filesystem::path& from, const std::filesystem::path& checked,
+    std::set<std::filesystem::path>& seen, Included& into)
+{
+    // The constants and macros of the %include files, in their order (each one read once, its own %include before it)
+    static const std::regex include(R"(%include\s+["'<]([^"'>]+)["'>])", std::regex::icase);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        std::smatch match;
+        if (lines[i].macro || lines[i].kind != Kind::Preprocessor || lines[i].word != "%include" || !std::regex_search(text[i], match, include)) continue; // the name: from the text (masked in the code)
+        const std::optional<std::filesystem::path> path = include_path_(match[1].str(), from, checked);
+        std::error_code error;
+        if (!path || !seen.insert(std::filesystem::weakly_canonical(*path, error)).second) continue;
+        try {
+            const xstyle::SourceFile file(*path, path->string(), xstyle::Language::Asm);
+            if (file.isGas()) continue;
+            const std::vector<AsmLine> sub = parse_(file);
+            included_(sub, file.getLines(), *path, checked, seen, into);
+            into.constants = constants_(sub, into.constants);
+            for (auto &[macro, body]: macros_(sub))
+                into.macros[macro] = std::move(body);
+        } catch (const std::exception&) { // not readable: what it defines stays unknown
+            continue;
+        }
+    }
 }
 
 /* checks: file */
@@ -562,6 +638,7 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
     // Section / function label: 0; section content, global / extern / instructions: 4
     // A loop label (target of a backward jump): at the level of its code, its body one more up to its last backward jump
     // Another local label (.exit, a forward jump): one level less than the code around it, the code after it stays at its level
+    // A comment alone on its line is not checked (commented code, a note for the line above or below)
     const std::vector<std::string>& text = file.getLines();
     std::string section;
     struct Loop {
@@ -570,7 +647,6 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
     };
     std::vector<Loop> loops;
     std::vector<std::size_t> levels(lines.size(), NO_INDEX); // expected indent of each line checked
-    std::vector<std::size_t> others(lines.size(), NO_INDEX); // indent also accepted for a comment above it (the one of the code after a local label)
 
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const AsmLine& line = lines[i];
@@ -596,7 +672,6 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
                 if (!lines[k].macro && jump_(lines[k].mnemonic) && !lines[k].operands.empty() && target_(lines[k].operands.back()) == line.label) last = k;
             }
             expected = last == NO_INDEX ? level - 4 : level;
-            others[i] = level;
             if (last != NO_INDEX) loops.push_back({line.label, last});
         } else {
             expected = 4 + 4 * loops.size();
@@ -604,20 +679,10 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
         levels[i] = expected;
     }
 
-    // A comment alone on its line: at the level of the code under it
-    for (std::size_t i = lines.size(); i-- > 0;)
-        if (lines[i].kind == Kind::Comment && !lines[i].macro && i + 1 < lines.size() && levels[i] == NO_INDEX) {
-            std::size_t next = i + 1;
-            while (next < lines.size() && (lines[next].kind == Kind::Blank || lines[next].kind == Kind::Comment) && levels[next] == NO_INDEX) ++next;
-            if (next < lines.size() && (lines[next].kind != Kind::Blank || levels[next] != NO_INDEX)) {
-                levels[i] = levels[next];
-                others[i] = others[next];
-            }
-        }
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::size_t expected = levels[i];
         const std::size_t indent = xstyle::indentation(text[i]).size();
-        if (expected == NO_INDEX || indent == expected || (lines[i].kind == Kind::Comment && indent == others[i]) || text[i].find('\t') < text[i].find_first_not_of(" \t")) continue;
+        if (expected == NO_INDEX || indent == expected || text[i].find('\t') < text[i].find_first_not_of(" \t")) continue;
         issues.push_back(xstyle::check::make_issue(file, i, 0, "ASM-INDENT", "Indented by " + std::to_string(indent) + " instead of " + std::to_string(expected), "",
             xstyle::check::replace_line(i, std::string(expected, ' ') + text[i].substr(std::min(text[i].size(), indent)))));
     }
@@ -626,9 +691,14 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
 _hot static void comments_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, xstyle::check::Issues& issues)
 {
     // Consecutive lines that all end with a comment: their ; on one column (the longest code + 1, or further when they already are)
+    // A block stops where two ; are COMMENT_GAP columns apart or more (on purpose: another group); the ; of a block up to
+    // COMMENT_CLOSE columns apart (almost aligned): minor, further: negligible
+    static constexpr std::size_t COMMENT_GAP = 5;
+    static constexpr std::size_t COMMENT_CLOSE = 3;
     const std::vector<std::string>& text = file.getLines();
     // a label alone with its comment (its registers, what it does) is not part of a block
     const std::function<bool(std::size_t)> commented = [&lines](const std::size_t i) {return lines[i].comment && !(lines[i].kind == Kind::Code && lines[i].mnemonic.empty());};
+    const std::function<std::size_t(std::size_t, std::size_t)> distance = [](const std::size_t a, const std::size_t b) {return a > b ? a - b : b - a;};
     for (std::size_t i = 0; i < lines.size();) {
         if (!commented(i)) {
             ++i;
@@ -637,17 +707,20 @@ _hot static void comments_(const xstyle::SourceFile& file, const std::vector<Asm
         std::size_t end = i;
         std::size_t longest = 0;
         std::set<std::size_t> columns;
-        for (; end < lines.size() && commented(end); ++end) {
+        for (; end < lines.size() && commented(end) && (end == i || distance(lines[end].commentColumn, lines[end - 1].commentColumn) < COMMENT_GAP); ++end) {
             longest = std::max(longest, lines[end].codeEnd);
             columns.insert(lines[end].commentColumn);
         }
         if (end - i >= 2 && (columns.size() > 1 || *columns.begin() <= longest)) {
             const std::size_t target = std::max(longest + 1, *columns.begin());
+            const std::size_t spread = *columns.rbegin() - *columns.begin();
             std::vector<std::string> fixed;
             for (std::size_t k = i; k < end; ++k)
                 fixed.push_back(text[k].substr(0, lines[k].codeEnd) + std::string(target - lines[k].codeEnd, ' ') + text[k].substr(lines[k].commentColumn));
-            issues.push_back(xstyle::check::make_issue(file, i, lines[i].commentColumn, "ASM-COMMENT-ALIGN", "Trailing comments of a block not aligned on one column", "",
-                xstyle::check::replace_lines(i, end - i, fixed)));
+            xstyle::Issue issue = xstyle::check::make_issue(file, i, lines[i].commentColumn, "ASM-COMMENT-ALIGN", "Trailing comments of a block not aligned on one column ("
+                + (spread == 0 ? std::string("; against the code") : std::to_string(spread) + " columns apart") + ")", "", xstyle::check::replace_lines(i, end - i, fixed));
+            if (spread > 0 && spread <= COMMENT_CLOSE) issue.severity = xstyle::Severity::Minor;
+            issues.push_back(issue);
         }
         i = end;
     }
@@ -691,7 +764,6 @@ _hot static void case_(const xstyle::SourceFile& file, const std::vector<AsmLine
 /* checks: names */
 _hot static std::vector<AsmFunction> names_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, xstyle::check::Issues& issues)
 {
-    static const std::regex upper(R"(^[A-Z][A-Z0-9_]*$)");
     static const std::regex local(R"(^\.\.?@?[a-z][a-z0-9_]*$)");
     static const std::regex data(R"(^[a-z][a-z0-9_]*$)");
     static const std::regex identifier(R"(^[A-Za-z_.?$@][\w.?$@#~]*$)");
@@ -716,7 +788,8 @@ _hot static std::vector<AsmFunction> names_(const xstyle::SourceFile& file, cons
             for (const std::string& symbol: xstyle::split(line.argument, ','))
                 globals.insert(xstyle::trim(symbol.substr(0, symbol.find(':'))));
 
-        // Constants: equ / %define / %assign in UPPER_SNAKE, %macro in snake_case or UPPER_SNAKE, an alias of a label (exit equ _start.exit) named like a label
+        // Names (a leading / trailing _ always allowed): equ in UPPER_SNAKE, %define / %xdefine / %assign / %macro in snake_case or UPPER_SNAKE,
+        // an alias of a label (exit equ _start.exit) named like a label
         std::string constant;
         bool macro = false;
         bool alias = false;
@@ -726,15 +799,16 @@ _hot static std::vector<AsmFunction> names_(const xstyle::SourceFile& file, cons
         }
         if (line.kind == Kind::Preprocessor && (line.word == "%define" || line.word == "%xdefine" || line.word == "%assign" || line.word == "%macro" || line.word == "%imacro")) {
             constant = line.argument.substr(0, line.argument.find_first_of(" \t("));
-            macro = line.word == "%macro" || line.word == "%imacro";
+            macro = true;
         }
-        const bool valid = alias ? snake_(constant) : std::regex_match(constant, upper) || (macro && snake_(constant));
+        const bool valid = alias ? snake_(constant) : upper_snake_(constant) || (macro && snake_(constant));
         if (!constant.empty() && constant.find('%') == std::string::npos && !valid) { // a name built by a macro (%1_size) is not checked
             const std::size_t column = file.getCode()[i].find(constant);
             issues.push_back(xstyle::check::make_issue(file, i, column == std::string::npos ? 0 : column, "ASM-CONST-NAME",
                 alias ? "Alias " + constant + " of the label " + line.argument + " not in snake_case" : macro ? "Macro " + constant + " not in snake_case / UPPER_SNAKE"
                     : "Constant " + constant + " not in UPPER_SNAKE",
-                alias ? "rename it " + to_snake_(constant) + " (named like a label)" : "rename it in UPPER_SNAKE"));
+                alias ? "rename it " + to_snake_(constant) + " (named like a label)" : macro ? "rename it in snake_case or UPPER_SNAKE (a leading / trailing _ allowed)"
+                    : "rename it in UPPER_SNAKE (a leading / trailing _ allowed)"));
         }
         // Data labels: snake_case without leading _, never a register name
         if (line.kind == Kind::Data && line.word != "equ" && !line.label.empty() && (!std::regex_match(line.label, data) || register_name_(line.label))) {
@@ -1010,28 +1084,24 @@ _hot static StackState unknown_(void) // nothing known (a label reached from els
 }
 
 _hot static std::set<std::size_t> stack_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<AsmFunction>& functions,
-    const Constants& constants, const std::unordered_set<std::string>& noreturn, xstyle::check::Issues& issues)
+    const Constants& constants, const Macros& included, const std::unordered_set<std::string>& noreturn, xstyle::check::Issues& issues)
 {
     // Each function followed from its entry, path by path (a label: the states of its paths merged, what differs is not known any more):
     // rsp 16-aligned at each call, rsp back and rbp, rbx, r12-r15 restored at each ret, the saved registers popped in the reverse order
     // Returns the ret lines reported (ASM-FRAME does not report them again)
+    static constexpr std::size_t MACRO_DEPTH = 16; // a macro using itself: not expanded deeper
     std::set<std::size_t> reported;
     std::map<std::pair<std::size_t, std::string>, StackFinding> found;
     std::unordered_set<std::string> globals;
     std::unordered_set<std::string> externs;
     std::unordered_map<std::string, std::string> exported; // function.label -> its global alias (exit equ _start.exit)
-    std::unordered_map<std::string, std::vector<std::size_t>> macros; // name -> its instruction lines
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        const AsmLine& line = lines[i];
+    Macros macros = included; // the ones of the %include files, then the ones of the file
+    for (auto &[name, body]: macros_(lines))
+        macros[name] = std::move(body);
+    for (const AsmLine& line: lines)
         if (line.kind == Kind::Directive && (line.word == "global" || line.word == "extern"))
             for (const std::string& symbol: xstyle::split(line.argument, ','))
                 (line.word == "global" ? globals : externs).insert(xstyle::trim(symbol.substr(0, symbol.find(':'))));
-        if (line.kind == Kind::Preprocessor && (line.word == "%macro" || line.word == "%imacro")) {
-            const std::string name = line.argument.substr(0, line.argument.find_first_of(" \t"));
-            for (std::size_t k = i + 1; k < lines.size() && !(lines[k].kind == Kind::Preprocessor && lines[k].word == "%endmacro"); ++k)
-                if (!lines[k].mnemonic.empty()) macros[name].push_back(k);
-        }
-    }
     for (const AsmLine& line: lines)
         if (line.kind == Kind::Data && line.word == "equ" && globals.contains(line.label) && line.argument.find('.', 1) != std::string::npos) exported[line.argument] = line.label;
     std::unordered_set<std::string> functionNames;
@@ -1097,19 +1167,23 @@ _hot static std::set<std::size_t> stack_(const xstyle::SourceFile& file, const s
                 if (c != entry && callers[c] == 0 && add_(in[c], unknown_())) work.push_back(c);
 
             // The states until nothing changes (bounded: a state only loses what it knows)
-            const std::function<void(StackState&, std::size_t, std::vector<StackFinding>*)> run = [&](StackState& state, const std::size_t c, std::vector<StackFinding>* findings) {
-                const AsmLine& line = lines[code[c]];
-                if (!macros.contains(line.mnemonic)) return step_(state, line.mnemonic, line.operands, code[c], constants, findings, alias);
-                for (const std::size_t k: macros.at(line.mnemonic)) { // a macro of the file: its lines, %1... replaced by the arguments
-                    std::vector<std::string> ops = lines[k].operands;
+            // A macro (of the file or of an %include file): its lines, %1... replaced by the arguments, the macros it uses expanded too
+            const std::function<void(StackState&, const std::string&, const std::vector<std::string>&, std::size_t, std::vector<StackFinding>*, std::size_t)> expand =
+                [&](StackState& state, const std::string& mnemonic, const std::vector<std::string>& operands, const std::size_t at, std::vector<StackFinding>* findings, const std::size_t depth) {
+                if (!macros.contains(mnemonic) || depth >= MACRO_DEPTH) return step_(state, mnemonic, operands, at, constants, findings, alias);
+                for (const AsmLine& inner: macros.at(mnemonic)) {
+                    std::vector<std::string> ops = inner.operands;
                     for (std::string& op: ops)
-                        for (std::size_t a = line.operands.size(); a > 0; --a) {
+                        for (std::size_t a = operands.size(); a > 0; --a) {
                             const std::string parameter = "%" + std::to_string(a);
-                            for (std::size_t at = op.find(parameter); at != std::string::npos; at = op.find(parameter, at + line.operands[a - 1].size()))
-                                op.replace(at, parameter.size(), line.operands[a - 1]);
+                            for (std::size_t from = op.find(parameter); from != std::string::npos; from = op.find(parameter, from + operands[a - 1].size()))
+                                op.replace(from, parameter.size(), operands[a - 1]);
                         }
-                    step_(state, lines[k].mnemonic, ops, code[c], constants, findings, alias);
+                    expand(state, inner.mnemonic, ops, at, findings, depth + 1);
                 }
+            };
+            const std::function<void(StackState&, std::size_t, std::vector<StackFinding>*)> run = [&](StackState& state, const std::size_t c, std::vector<StackFinding>* findings) {
+                expand(state, lines[code[c]].mnemonic, lines[code[c]].operands, code[c], findings, 0);
             };
             for (std::size_t rounds = 0; !work.empty() && rounds < 64 * code.size() + 64; ++rounds) {
                 const std::size_t c = work.front();
@@ -1361,14 +1435,21 @@ _hot void xstyle::check::assembly(const xstyle::SourceFile& file, xstyle::check:
     header_(file, issues);
     if (file.isGas()) return; // GAS syntax: the header and the generic rules only
     const std::vector<AsmLine> lines = parse_(file);
-    const Constants constants = constants_(lines);
+    // The constants and macros of the %include files (found from the directory of the file up to the root of its repository)
+    Included included;
+    std::set<std::filesystem::path> seen;
+    std::error_code error;
+    const std::filesystem::path path = std::filesystem::absolute(file.getPath(), error);
+    seen.insert(std::filesystem::weakly_canonical(path, error));
+    included_(lines, file.getLines(), path, path, seen, included);
+    const Constants constants = constants_(lines, included.constants);
     sections_(file, lines, issues);
     indentation_(file, lines, issues);
     comments_(file, lines, issues);
     case_(file, lines, issues);
     const std::vector<AsmFunction> functions = names_(file, lines, issues);
     const std::unordered_set<std::string> noreturn = noreturn_(lines, functions, constants);
-    const std::set<std::size_t> restored = stack_(file, lines, functions, constants, noreturn, issues);
+    const std::set<std::size_t> restored = stack_(file, lines, functions, constants, included.macros, noreturn, issues);
     unreachable_(file, lines, constants, noreturn, issues);
     functions_(file, lines, functions, constants, noreturn, restored, issues);
     instructions_(file, lines, issues);
