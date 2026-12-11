@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.4.1 - 2026-12-11
+### Changed
+- `ASM-COMMENT-ALIGN`: the severity comes from the spaces the fix would add / remove to move a `;` (the largest move), not from the columns between the comments: up to 3 minor, 4-5 negligible, 6 or more not reported
+- `ASM-COMMENT-ALIGN`: the lines whose `;` is on the column of another line of the block are kept (already aligned together): a line next to them is not pulled to their column, only the other consecutive lines are aligned together
+
 ## v1.4.0 - 2026-12-11
 ### Changed
 - **[MAJOR]** The assembly stack analysis (`ASM-STACK-ALIGN`, `ASM-STACK-RESTORE`, `ASM-CALLEE-SAVED`) expands the macros and evaluates the constants of the `%include` files: looked for next to the including file, then in each directory from the checked file up to the root of its repository, with its `include/`, `include/*/` and `inc/` sub-directories; a macro using another macro is expanded too
