@@ -8,41 +8,41 @@ Codename: stable
 Architectures: amd64
 Components: main
 Description: xstyle APT repository
-Date: Fri, 11 Dec 2026 11:58:47 +0000
-Date: Fri, 11 Dec 2026 11:58:47 +0000
+Date: Fri, 11 Dec 2026 12:19:51 +0000
+Date: Fri, 11 Dec 2026 12:19:51 +0000
 MD5Sum:
- 94946bf51969613bd6d1b2995f59a0df              212 Release
- f446174e9dfc7ceadf824b70cf46afe5            21363 main/binary-amd64/Packages
- 6acde0f5c997912886782be9a43313c3             4396 main/binary-amd64/Packages.gz
- d555cd44efc0d7e881c2bc9da705dc32             3812 main/binary-amd64/Packages.xz
+ 72d4be6b4fee8346d1604a37ef965b1c              212 Release
+ f2ab9435565d1553a838669345950795            23766 main/binary-amd64/Packages
+ 5cc603446a9e6cb87868911b5c12f776             4836 main/binary-amd64/Packages.gz
+ 8b78c2f95b7cb0185d7935cac7bba24e             4160 main/binary-amd64/Packages.xz
 SHA1:
- 7cecdb6077e5cb32dd65a3703961a0f9ffb5905c              212 Release
- 1a0916cdf4a83779d37caf1e9dc45870e06371d9            21363 main/binary-amd64/Packages
- b35ca4ec2a7c31ae2b935a0e4be879be062caf0d             4396 main/binary-amd64/Packages.gz
- ffc0f61cb358af237125b65cc4a7ede51ad47d74             3812 main/binary-amd64/Packages.xz
+ 87d0515c0012c3d3e234f3fa9ce74f98f424c369              212 Release
+ a6d87c3cd5ad63928117b0099d03e8cd7a0fd430            23766 main/binary-amd64/Packages
+ 42ad52b26747185f293658e7cd0f81c9adb7345d             4836 main/binary-amd64/Packages.gz
+ 2a9fd46967dfc9090544df8cbca666b8939098fe             4160 main/binary-amd64/Packages.xz
 SHA256:
- af088459f72a350657aa7b37750de4da23f1176b8f06096647e5800e2e7266e0              212 Release
- ee9cdf236f97ad4b1bfba6907302f18ceca55a80a56f5cf24560a407b8bf2c4f            21363 main/binary-amd64/Packages
- 23f7d92c26b91157c05650b8933ce24b1620cfb4aaf79e6e35e83e624866ff12             4396 main/binary-amd64/Packages.gz
- d2e2890184c30ed2639da6133ff195bd4903f150867c7378bce40cccbde745d3             3812 main/binary-amd64/Packages.xz
+ d085b1d5421460d2e13e0794cd08661d0bbd295da654accfaebbfa30fbce8c26              212 Release
+ 27af5c7f9f22c281cb1cb5089ddd74767b20bcc3e6c971b92a111621c3f42324            23766 main/binary-amd64/Packages
+ abfbaeedfe3937916fea41e3f178972b801c1d4e85972272a00f740449d9a3da             4836 main/binary-amd64/Packages.gz
+ 9cc620721fdbce68aa523d34bfb6ae9a306ba37a9cb760cb250d9a356301a0dd             4160 main/binary-amd64/Packages.xz
 SHA512:
- 6b07aa9ecb64609b062e73a7ef7a78072c48ba8f78299cb6aa8f28552b98cc0e10f60347ac2444e6c7736c637f22b92b5f600399bd5dd545d3c6372a308dd51c              212 Release
- 362fa82fb92225c42825c9015f664dccfb2dc1a6f3b7397e7dffd63f62e2db8e9d2f2e508cc5f2d120e15163029a708022f9f81bd4d85421fa0810e635581bc8            21363 main/binary-amd64/Packages
- 0fd7317d8b1bb489db3514f42314d00603c6433b2065e101870c934a43eb087ff8d9007ecb7a0b24a8cbc8c8b38d08df1b0cefd1131a8137f9a7326967e08c48             4396 main/binary-amd64/Packages.gz
- 91dd35aab061d150e5bdd2ea7413f87a15253cc73f0082753ff8cec5c4e7c50f0d6deddcdd1d0935a98f630edd7d4ce29900693be5c4c394b940694f746b2576             3812 main/binary-amd64/Packages.xz
+ 4cb2e4a13daee9825fdc43d942922d3c4ff4a4275ed5bfdacfec891c87ea8d914b129079c94e6c4f273872086b4a7a446773cb14456e60209018706f6739793f              212 Release
+ 78acb9a3ead5ad23013b45f36367538018b37c9758f6a70907e15bad6b19364be7e7ade1144c7d3f826c953c047a41aa320c4e3ee78d4c7360fcdae355964390            23766 main/binary-amd64/Packages
+ f9a3d6e61821b914ea6de403e8b94dab18f203074ae455d9d70e69d3621e9a8ba5b5be969fbecd8079294a871334b40c9f98ebf028ee4f1de219d2215620ff81             4836 main/binary-amd64/Packages.gz
+ ae0c49128b173884ae090b65895f69da8b4c6c0bd18f19f4745a632548b1dcfbcac8baf081d3ad017dadf709f33b2fb3d24dac5074da3f030058bada70c9b5a7             4160 main/binary-amd64/Packages.xz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEabgoTZm5pynFvpNbBnA1xqffqRYFAmsb5XcACgkQBnA1xqff
-qRaeuBAAiV+I+zoXTjXQvlvhe0iyYyt/hWx1qImaCSF5Jquk2H4FDMMeT2P9Fujp
-wy+HnrHKR/fdw+T0PUk9PB6ekxk7lizq2Vk5AS/YO9jD3fx9T9Zd3PJaJ0uQnWth
-/O9bYssXyT/cKIU7QioTL41wWPnQzhqBcLedJgt91m02uoqkePJzMMWORpuAkhTI
-tAVOdHIaX+5dHi7nkCSsCRmGwu+rMVpWDhnjbNROzkTzwUBcfjpZjsmP6VpcTFa7
-uLowcRJSf0EG6+XYkJvFR32lwlBsD5bmr3wsENzLUxs+n5iLbgRe00dZxTfuZZuI
-I99nY0GrKNoyZc8zclahMuJtykKpEbgZfzSucbuqctOuy+3gqedBURwBZsh1yzed
-IxPod0+yBvyzuinZi3/7LYisjYi7fyuPFnG+RC0fTl2j3A5ZzOcxOLucK71b38BZ
-1by1hfb0AWDnG9oxo3eP8PrRiO++t++N4pnvz4Qp9mfF6T2lNCLR6+1AzTad9ItA
-Gr1HoZrnQWPJxFKQ9fwhPAqX2zJuL1cwd7aVnYjZIuByIt5oA3OPKXkYonDeGs9x
-6yT5h6/Y8XyNjzXjtvgxMmKJLDQzGGfuZ1Pg1jL7gmurMHU6uttBbTWASAnR2lAS
-7nUC1SI6Hd0OlG9/JZYnUuThfpTdY8v+DVRb3Z6yVI+KEQCN4ek=
-=pN9q
+iQIzBAEBCgAdFiEEabgoTZm5pynFvpNbBnA1xqffqRYFAmsb6mcACgkQBnA1xqff
+qRajXQ//ctfAg7f6AUvK1Eajo62jCTua5+0gFUiqYssmEly1YD946ScpXbHuPq5G
+xPoA+p+xY0LjiwNuzJ9mIIthogeEKhkHM7yTnXlqtxoTQwV/vt68Vh99zkOWAlQv
+mkpvruCI16vEMjRmPV7958A7YzlvcVUFcwxSx4rxthnFYUN9FmLJzvnYcFMu2Zms
+Wbb/xdicATsO/wS8rTo9GPvbJbfzhNSVfOXCVi0vtKBZM5fREucFHn2AhXYjZhRo
+ATGzMd47MrR9Sw51IAy2P3y+/OxKgZGqaVc+G+IV59w8unJGUUjBKkL0JS8aSvZ3
+PiJxUCwVWWE3QIKLx9WMZJb9K4HlV8vFQ0HOsLsGrdu488EGJZYJx7PwTtZZVdYI
+bhFNcxAmv3Q+wryFZp2IRDx5fTUWVm+stm8mixOacTDVq45z3xVZ9AHBfxtUr1ca
+b6aNP1DydSITZKNIzkNW4JA8Q85m7Wtd5on61gMpAHRv7clM1MSdtS63JCZ7H5qx
+HfA1JlnKXh3y+/CaHjaypob+mKomj6aOP4d8yNMr9dn+Z5YXT/hJ0OrHxMbnTjoS
+yl4zAA5MlMgr0Far5Lu2d6MXZUKvaEwUvkRKcBgEjLtzv1+3QMnBrvsdKUu7DzGU
+kTAEvY1lIW1pYn6cx3ATmIpithhvVxOBCh/GwSfbyLxFqOTYGgw=
+=3fgz
 -----END PGP SIGNATURE-----
