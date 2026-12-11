@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.5.0 - 2026-12-11
+### Changed
+- `ASM-COMMENT-ALIGN`: an alignment is proposed only when 3 lines or more end on the column once aligned (2 lines alone are not reported); the message gives the number of lines aligned
+
+### Added
+- `ASM-COMMENT-ALIGN`: a line not aligned can join the lines already aligned together just before / after it (moving 1 line to align 3), when their column is after its code; the column with the fewest spaces before a moved `;` is chosen
+- `ASM-COMMENT-ALIGN`: the preview shows every line on the column once aligned, the lines already aligned included
+
 ## v1.4.2 - 2026-12-11
 ### Fixed
 - `ASM-COMMENT-ALIGN`: the number of the message and the severity are the spaces left before a moved `;` once aligned (what the fix shows), not the spaces added: up to 3 minor, 4-5 negligible, 6 or more not reported
