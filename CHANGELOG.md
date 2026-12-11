@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.4.0 - 2026-12-11
+### Changed
+- **[MAJOR]** The assembly stack analysis (`ASM-STACK-ALIGN`, `ASM-STACK-RESTORE`, `ASM-CALLEE-SAVED`) expands the macros and evaluates the constants of the `%include` files: looked for next to the including file, then in each directory from the checked file up to the root of its repository, with its `include/`, `include/*/` and `inc/` sub-directories; a macro using another macro is expanded too
+- `ASM-COMMENT-ALIGN`: a gap of 5 columns or more between two `;` starts another block (not reported); the `;` of a block up to 3 columns apart is minor, further negligible
+- `ASM-CONST-NAME`: a leading / trailing `_` is allowed (`_index`, `NAME_`); `%define` / `%xdefine` / `%assign` may be snake_case or UPPER_SNAKE like `%macro`, `equ` stays UPPER_SNAKE
+
+### Fixed
+- `ASM-STACK-ALIGN`: a `call` after an aligning macro of an `%include` file (`and rsp, -16` in a macro) was reported as not aligned
+- `ASM-INDENT`: a comment alone on its line (commented code like `;jmp label`) is not checked any more
+
 ## v1.3.0 - 2026-12-10
 ### Added
 - **[MAJOR]** Assembly stack analysis, followed path by path from the entry of each function (the macros of the file expanded, the `equ` / `%define` / `%assign` constants evaluated, the labels exported through `global` / `equ` followed too):
