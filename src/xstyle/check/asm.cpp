@@ -690,37 +690,57 @@ _hot static void indentation_(const xstyle::SourceFile& file, const std::vector<
 
 _hot static void comments_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, xstyle::check::Issues& issues)
 {
-    // Consecutive lines that all end with a comment: their ; on one column (the longest code + 1, or further when they already are)
-    // A block stops where two ; are COMMENT_GAP columns apart or more (on purpose: another group); the ; of a block up to
-    // COMMENT_CLOSE columns apart (almost aligned): minor, further: negligible
-    static constexpr std::size_t COMMENT_GAP = 5;
+    // Consecutive lines that all end with a comment (a block stops where two ; of consecutive lines are more than COMMENT_FAR apart):
+    // - a line whose ; is on the column of another line of the block is kept (its group is already aligned, the others are not
+    //   pulled to it nor it to them)
+    // - each run of the other consecutive lines: their ; on one column (the longest code + 1, or further when they already are)
+    // Severity from the spaces the fix would add / remove to move a ; (the largest move of the run): up to COMMENT_CLOSE minor
+    // (almost aligned), up to COMMENT_FAR negligible, further not reported (another group on purpose)
     static constexpr std::size_t COMMENT_CLOSE = 3;
+    static constexpr std::size_t COMMENT_FAR = 5;
     const std::vector<std::string>& text = file.getLines();
     // a label alone with its comment (its registers, what it does) is not part of a block
     const std::function<bool(std::size_t)> commented = [&lines](const std::size_t i) {return lines[i].comment && !(lines[i].kind == Kind::Code && lines[i].mnemonic.empty());};
     const std::function<std::size_t(std::size_t, std::size_t)> distance = [](const std::size_t a, const std::size_t b) {return a > b ? a - b : b - a;};
+    const std::function<void(std::size_t, std::size_t)> align = [&](const std::size_t first, const std::size_t last) { // the lines [first, last) on one column
+        std::size_t longest = 0;
+        std::size_t lowest = NO_INDEX;
+        for (std::size_t k = first; k < last; ++k) {
+            longest = std::max(longest, lines[k].codeEnd);
+            lowest = std::min(lowest, lines[k].commentColumn);
+        }
+        const std::size_t target = std::max(longest + 1, lowest);
+        std::size_t move = 0;
+        for (std::size_t k = first; k < last; ++k)
+            move = std::max(move, distance(target, lines[k].commentColumn));
+        if (move == 0 || move > COMMENT_FAR) return;
+        std::vector<std::string> fixed;
+        for (std::size_t k = first; k < last; ++k)
+            fixed.push_back(text[k].substr(0, lines[k].codeEnd) + std::string(target - lines[k].codeEnd, ' ') + text[k].substr(lines[k].commentColumn));
+        xstyle::Issue issue = xstyle::check::make_issue(file, first, lines[first].commentColumn, "ASM-COMMENT-ALIGN", "Trailing comments of a block not aligned on one column (a ; moved by "
+            + std::to_string(move) + (move == 1 ? " space" : " spaces") + ")", "", xstyle::check::replace_lines(first, last - first, fixed));
+        if (move <= COMMENT_CLOSE) issue.severity = xstyle::Severity::Minor;
+        issues.push_back(issue);
+    };
+
     for (std::size_t i = 0; i < lines.size();) {
         if (!commented(i)) {
             ++i;
             continue;
         }
         std::size_t end = i;
-        std::size_t longest = 0;
-        std::set<std::size_t> columns;
-        for (; end < lines.size() && commented(end) && (end == i || distance(lines[end].commentColumn, lines[end - 1].commentColumn) < COMMENT_GAP); ++end) {
-            longest = std::max(longest, lines[end].codeEnd);
-            columns.insert(lines[end].commentColumn);
-        }
-        if (end - i >= 2 && (columns.size() > 1 || *columns.begin() <= longest)) {
-            const std::size_t target = std::max(longest + 1, *columns.begin());
-            const std::size_t spread = *columns.rbegin() - *columns.begin();
-            std::vector<std::string> fixed;
-            for (std::size_t k = i; k < end; ++k)
-                fixed.push_back(text[k].substr(0, lines[k].codeEnd) + std::string(target - lines[k].codeEnd, ' ') + text[k].substr(lines[k].commentColumn));
-            xstyle::Issue issue = xstyle::check::make_issue(file, i, lines[i].commentColumn, "ASM-COMMENT-ALIGN", "Trailing comments of a block not aligned on one column ("
-                + (spread == 0 ? std::string("; against the code") : std::to_string(spread) + " columns apart") + ")", "", xstyle::check::replace_lines(i, end - i, fixed));
-            if (spread > 0 && spread <= COMMENT_CLOSE) issue.severity = xstyle::Severity::Minor;
-            issues.push_back(issue);
+        std::map<std::size_t, std::size_t> columns; // column of a ; -> its lines in the block
+        for (; end < lines.size() && commented(end) && (end == i || distance(lines[end].commentColumn, lines[end - 1].commentColumn) <= COMMENT_FAR); ++end)
+            ++columns[lines[end].commentColumn];
+        for (std::size_t k = i; k < end;) {
+            if (columns.at(lines[k].commentColumn) >= 2) { // already aligned with another line: kept
+                ++k;
+                continue;
+            }
+            std::size_t last = k;
+            while (last < end && columns.at(lines[last].commentColumn) < 2) ++last;
+            if (last - k >= 2) align(k, last);
+            k = last;
         }
         i = end;
     }
