@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.4.1): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.4.2): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -440,7 +440,7 @@ Languages: `*` = every file checked.
 | `ASM-SECTION-ORDER` | minor | - | asm | Sections not in the order .data, .rodata, .bss, .text |
 | `ASM-SYMBOL-DECL` | minor | - | asm | global without its label in the file, extern never used (written anywhere) |
 | `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4; a loop label at the level of its code, its body (up to its last backward jump) one more; another local label (.exit) one level less than the code around it; a comment alone on its line is not checked |
-| `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column (lines already aligned together kept; a ; moved by up to 3 spaces: minor, 4-5: negligible, 6 or more: not reported) |
+| `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column (lines already aligned together kept; up to 3 spaces before a moved ; once aligned: minor, 4-5: negligible, 6 or more: not reported) |
 | `ASM-CASE` | negligible | auto | asm | Mnemonic, register, size or directive not in lower case (MOV RAX -> mov rax) |
 | `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case) |
 | `ASM-LOCAL-LABEL` | minor | - | asm | Label only jumped to from its function: make it local (.name) |
