@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.4.2 - 2026-12-11
+### Fixed
+- `ASM-COMMENT-ALIGN`: the number of the message and the severity are the spaces left before a moved `;` once aligned (what the fix shows), not the spaces added: up to 3 minor, 4-5 negligible, 6 or more not reported
+- `ASM-COMMENT-ALIGN`: the preview of the fix shows the whole block once aligned, the lines that do not move included (what the `;` is aligned on)
+
 ## v1.4.1 - 2026-12-11
 ### Changed
 - `ASM-COMMENT-ALIGN`: the severity comes from the spaces the fix would add / remove to move a `;` (the largest move), not from the columns between the comments: up to 3 minor, 4-5 negligible, 6 or more not reported
