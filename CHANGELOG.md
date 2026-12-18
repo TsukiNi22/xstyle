@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.6.0 - 2026-12-18
+### Added
+- `ASM-DATA-ALIGN` (unforgivable, `--force`): a data item (`dw` / `dd` / `dq` / `do` / `dy` / `dz`, `resX`, `times N`) at an offset of its section that is not a multiple of its size (`dq` after a `db`), or needing more than the alignment of its section (NASM: `.data` / `.rodata` / `.bss` 4, another name 1; reported once per section); `align` / `alignb` followed (they raise the section), the constants of the `%include` files evaluated; `--force` inserts `align N` / `alignb N` before it (the items after it move)
+
 ## v1.5.0 - 2026-12-11
 ### Changed
 - `ASM-COMMENT-ALIGN`: an alignment is proposed only when 3 lines or more end on the column once aligned (2 lines alone are not reported); the message gives the number of lines aligned
