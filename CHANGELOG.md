@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.7.0 - 2026-12-18
+### Added
+- `ASM-DATA-STRADDLE` (unforgivable, `--force`): a reservation of 2 to 8 bytes (`resX`, `times`) crossing an 8 bytes boundary of its section (`resb 7` then `resb 2`), or able to cross it in a section aligned on less than 8; `alignb N` inserted before it
+- `ASM-DATA-SIZE` (unforgivable): `global name:data N` whose `N` is not the number of bytes reserved after `name`
+- `ASM-DATA-OVERFLOW` (unforgivable): a `db` / `dw` / `dd` value out of the range of its unit (`db 256`)
+- `ASM-DATA-ALIGN` / `ASM-DATA-STRADDLE`: the first order of the section's labels without padding is proposed (`reorder .bss: x, z, y`)
+
 ## v1.6.0 - 2026-12-18
 ### Added
 - `ASM-DATA-ALIGN` (unforgivable, `--force`): a data item (`dw` / `dd` / `dq` / `do` / `dy` / `dz`, `resX`, `times N`) at an offset of its section that is not a multiple of its size (`dq` after a `db`), or needing more than the alignment of its section (NASM: `.data` / `.rodata` / `.bss` 4, another name 1; reported once per section); `align` / `alignb` followed (they raise the section), the constants of the `%include` files evaluated; `--force` inserts `align N` / `alignb N` before it (the items after it move)
