@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.5.0): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.6.0): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -446,6 +446,7 @@ Languages: `*` = every file checked.
 | `ASM-LOCAL-LABEL` | minor | - | asm | Label only jumped to from its function: make it local (.name) |
 | `ASM-CONST-NAME` | minor | - | asm | equ constant not in UPPER_SNAKE, %define / %assign / %macro not in snake_case / UPPER_SNAKE (a leading / trailing _ allowed), alias of a label (exit equ _start.exit) not in snake_case |
 | `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case (no leading _) or named like a register |
+| `ASM-DATA-ALIGN` | unforgivable | force | asm | Data item (dw / dd / dq / do / dy / dz, resX, times) not aligned on its size in its section (offset counted from the start of the section, align / alignb followed, constants of the %include files evaluated) or in a section aligned on less (NASM: .data / .rodata / .bss 4, another name 1): alignb N inserted before it with --force |
 | `ASM-REG-COMMENT` | minor | force | asm | Function label without the comment of its registers (; in: rdi, rsi \| out: rax), written from the registers read / written with --force |
 | `ASM-FALLTHROUGH` | major | - | asm | Function falling through into the next one (its last instruction is not ret / jmp / the exit syscall / a call that never returns) |
 | `ASM-CALLEE-SAVED` | unforgivable | - | asm | Function (_start excepted) changing rbx or r12-r15 without restoring it before a ret, or popping the saved registers in the wrong order (System V ABI) |
