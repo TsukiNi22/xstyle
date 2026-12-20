@@ -50,7 +50,7 @@ using Files = std::vector<std::pair<std::filesystem::path, xstyle::Language>>;
 class Core {
     private:
         xstyle::Options _options;
-        utils::arguments::ArgParser _parser{"xstyle", "Check (and fix) Tsukini's coding style: C++ first (cpp-style, cpp-comments, libutils), "
+        utils::arguments::ArgParser _parser{"xstyle", "Check (and fix) TsukiNi's coding style: C++ first (cpp-style, cpp-comments, libutils), "
             "then C, assembly (NASM), Python, shell, Rust and the generic rules of every language.\nPaths: files or directories given as bare arguments (default: .), "
             "directories are scanned recursively with -r (always with no path)."};
         int _exit = 0;

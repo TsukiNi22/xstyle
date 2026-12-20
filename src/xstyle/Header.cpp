@@ -107,7 +107,7 @@ _cold std::vector<std::string> xstyle::make_header(const std::string& file, cons
             header.push_back(" " + row);
         header.push_back("");
     }
-    header.insert(header.end(), {"Edition:", "##  @date " + std::string(date) + " by @author " + (author ? author : "Tsukini"), "", "File Name:", "##  @file " + file, "",
+    header.insert(header.end(), {"Edition:", "##  @date " + std::string(date) + " by @author " + (author ? author : "TsukiNi"), "", "File Name:", "##  @file " + file, "",
         "File Description:"});
     if (xstyle::trim(description).empty()) {
         header.push_back("##  You know, I don t think there are good or bad descriptions,");
