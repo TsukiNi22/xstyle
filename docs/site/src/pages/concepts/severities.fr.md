@@ -96,4 +96,4 @@ Commence par `--fix` seul. Regarde ce que ferait `--force` avec `-n` (rien n'est
 | `--fail-on` | la sévérité à partir de laquelle le code de sortie vaut `1` |
 | Obligatoire | affichée, jamais comptée (seulement R34) |
 
-Source : `include/xstyle/XStyleType.hpp` (`Severity`, `FixMode`) et `src/xstyle/Rules.cpp` du dépôt.
+Source : `include/xstyle/XStyleType.hpp` (`Severity`, `FixMode`) et `src/xstyle/engine/Rules.cpp` du dépôt.

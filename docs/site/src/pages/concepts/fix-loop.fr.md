@@ -88,7 +88,7 @@ Elle s'arrête dès qu'un tour ne corrige rien, et dans tous les cas après 32 t
 :::
 
 :::technical
-Trois garde-fous : une passe sans correction termine la boucle ; une correction dont les nouvelles lignes sont égales aux anciennes est écartée (un no-op bouclerait sans fin) ; `FIX_PASSES` (32, `include/xstyle/Checker.hpp`) borne le reste.
+Trois garde-fous : une passe sans correction termine la boucle ; une correction dont les nouvelles lignes sont égales aux anciennes est écartée (un no-op bouclerait sans fin) ; `FIX_PASSES` (32, `include/xstyle/engine/Checker.hpp`) borne le reste.
 :::
 
 | Garde-fou | Où |
@@ -97,7 +97,7 @@ Trois garde-fous : une passe sans correction termine la boucle ; une correction 
 | correction égale aux lignes actuelles → sautée | `Checker::fix` |
 | au plus 32 passes | `FIX_PASSES` |
 
-`Checker::fix` est dans `src/xstyle/Checker.cpp`, `FIX_PASSES` dans `include/xstyle/Checker.hpp`.
+`Checker::fix` est dans `src/xstyle/engine/Checker.cpp`, `FIX_PASSES` dans `include/xstyle/engine/Checker.hpp`.
 
 ## Pièges {#pitfalls}
 

@@ -96,4 +96,4 @@ Start with `--fix` only. Look at what `--force` would do with `-n` (nothing is w
 | `--fail-on` | the severity from which the exit status is `1` |
 | Mandatory | displayed, never counted (only R34) |
 
-Source: `include/xstyle/XStyleType.hpp` (`Severity`, `FixMode`) and `src/xstyle/Rules.cpp` of the repository.
+Source: `include/xstyle/XStyleType.hpp` (`Severity`, `FixMode`) and `src/xstyle/engine/Rules.cpp` of the repository.
