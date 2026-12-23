@@ -44,6 +44,30 @@ TEST(CppFunctions, OutOfLineMemberNeedsThis)
     EXPECT_EQ(this_lines_("std::string a::Foo::operator()(void)\n{\n    return step_();\n}\n"), std::vector<std::size_t>{3});
 }
 
+/* single statement */
+static std::size_t single_statements_(const std::string& content) // count of CPP-SINGLE-STATEMENT
+{
+    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_single.cpp";
+    std::ofstream(path) << content;
+    const xstyle::SourceFile file(path, "xstyle_single.cpp", xstyle::Language::Cpp);
+    xstyle::check::Issues issues;
+    std::size_t count = 0;
+
+    xstyle::check::cpp(file, xstyle::ProjectInfo{}, issues);
+    for (const xstyle::Issue& issue: issues)
+        if (issue.code == "CPP-SINGLE-STATEMENT") ++count;
+    std::filesystem::remove(path);
+    return count;
+}
+
+TEST(CppFunctions, FreeFunctionWithQualifiedTypesStaysInTheCpp)
+{
+    EXPECT_EQ(single_statements_("namespace {\n\nstd::string outer(const std::string& text)\n{\n    return inner(text);\n}\n\n}\n"), 0u);
+    EXPECT_EQ(single_statements_("std::function<void(void)> make(void)\n{\n    return {};\n}\n"), 0u);
+    EXPECT_EQ(single_statements_("std::string a::Foo::get(void) const\n{\n    return this->_text;\n}\n"), 1u);
+    EXPECT_EQ(single_statements_("bool Foo::operator==(const Foo& other) const\n{\n    return this->_id == other._id;\n}\n"), 1u);
+}
+
 TEST(CppFunctions, QtSlotNamesAreNotMembers)
 {
     EXPECT_TRUE(this_lines_("void Foo::run(void)\n{\n    connect(this, SIGNAL(done_()), this, SLOT(onDone_(int)));\n}\n").empty());

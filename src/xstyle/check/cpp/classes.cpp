@@ -20,6 +20,25 @@ File Description:
 
 namespace xstyle::check::cxx { // namespace start
 
+// Out of line definition of a member: the '::' is in the name before the parameters, not in a type of the signature
+_hot _nodiscard static bool member_definition_(const std::string& header)
+{
+    if (header.find("::operator") != std::string::npos) return true;
+    std::size_t angle = 0;
+    std::size_t at = 0;
+
+    for (; at < header.size(); ++at) { // the '(' of the parameters: the first one outside of a template
+        if (header[at] == '<') ++angle;
+        else if (header[at] == '>' && angle > 0) --angle;
+        else if (header[at] == '(' && angle == 0) break;
+    }
+    while (at > 0 && (header[at - 1] == ' ' || header[at - 1] == '\n')) --at;
+    const std::size_t space = header.find_last_of(" \t\n", at == 0 ? 0 : at - 1);
+    const std::size_t from = space == std::string::npos ? 0 : space + 1;
+
+    return header.substr(from, at - from).find("::") != std::string::npos;
+}
+
 _hot void classes_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
 {
     static const std::regex access(R"(^\s*(public|private|protected)\s*:)");
@@ -127,7 +146,7 @@ _hot void classes_(const xstyle::SourceFile& file, xstyle::check::Issues& issues
         if (brace.isStatic || brace.header.starts_with("template") || brace.header.find("main(") != std::string::npos) continue;
         std::smatch match;
         if (std::regex_search(brace.header, match, ctor) && match[1].str() == match[2].str()) continue;
-        if (brace.header.find("::") == std::string::npos) continue; // free function local to the .cpp
+        if (!member_definition_(brace.header)) continue; // free function local to the .cpp
         std::vector<std::size_t> body;
         for (std::size_t i = brace.openLine + 1; i < brace.closeLine; ++i)
             if (!xstyle::is_blank(code[i])) body.push_back(i);
