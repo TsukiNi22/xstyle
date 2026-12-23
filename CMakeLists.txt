@@ -98,24 +98,30 @@ set(SRC
 
 # Shared by the executable and the library (the <name>_lib target when both exist)
 set(SRC_SHARED
-    # Core
-    src/xstyle/Core.cpp
-    src/xstyle/Core-Completion.cpp
-    src/xstyle/Project.cpp
-    src/xstyle/Checker.cpp
-    src/xstyle/Reporter.cpp
+    # Command line
+    src/xstyle/cli/Core.cpp
+    src/xstyle/cli/Completion.cpp
 
-    # Core (sub-part: source & rules)
-    src/xstyle/SourceFile.cpp
-    src/xstyle/Rules.cpp
+    # Project (detection, config, ignored paths, git)
+    src/xstyle/project/Project.cpp
+    src/xstyle/project/Config.cpp
+    src/xstyle/project/Ignore.cpp
+    src/xstyle/project/Git.cpp
+
+    # Source file & tools
+    src/xstyle/source/SourceFile.cpp
     src/xstyle/Tools.cpp
-    src/xstyle/Header.cpp
-    src/xstyle/Git.cpp
-    src/xstyle/R34.cpp
-    src/xstyle/Ignore.cpp
-    src/xstyle/Config.cpp
 
-    # Core (sub-part: checks)
+    # Engine (selection, rules)
+    src/xstyle/engine/Checker.cpp
+    src/xstyle/engine/Rules.cpp
+
+    # Output
+    src/xstyle/report/Reporter.cpp
+    src/xstyle/generate/Header.cpp
+    src/xstyle/generate/R34.cpp
+
+    # Checks
     src/xstyle/check/generic.cpp
     src/xstyle/check/cpp.cpp
     src/xstyle/check/c.cpp

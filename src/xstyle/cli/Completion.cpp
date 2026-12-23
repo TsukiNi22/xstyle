@@ -12,8 +12,8 @@ File Description:
 #define _Attribute
 #define _Arguments
 #include <utils/utils.hpp>
-#include "xstyle/Rules.hpp"
-#include "xstyle/Core.hpp"
+#include "xstyle/engine/Rules.hpp"
+#include "xstyle/cli/Core.hpp"
 #include <unordered_map>
 #include <iostream>
 #include <string>

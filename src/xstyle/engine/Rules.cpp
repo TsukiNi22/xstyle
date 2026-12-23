@@ -12,7 +12,7 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/Rules.hpp"
+#include "xstyle/engine/Rules.hpp"
 #include "xstyle/Tools.hpp"
 #include <algorithm>
 #include <cctype>

@@ -9,7 +9,7 @@ File Description:
 ##  Unit tests of the rule catalogue (lookup, patterns, names)
 \**************************************************************/
 
-#include "xstyle/Rules.hpp"
+#include "xstyle/engine/Rules.hpp"
 #include <unordered_set>
 #include <gtest/gtest.h>
 #include <string>

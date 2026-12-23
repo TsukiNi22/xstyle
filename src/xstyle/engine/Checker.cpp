@@ -13,9 +13,9 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/check/Checks.hpp"
-#include "xstyle/Checker.hpp"
-#include "xstyle/Ignore.hpp"
-#include "xstyle/Rules.hpp"
+#include "xstyle/engine/Checker.hpp"
+#include "xstyle/project/Ignore.hpp"
+#include "xstyle/engine/Rules.hpp"
 #include "xstyle/Tools.hpp"
 #include <unordered_map>
 #include <functional>

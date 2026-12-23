@@ -18,7 +18,7 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>      // _cold, _nodiscard
-    #include "XStyleType.hpp"       // xstyle::Rule, xstyle::Severity, xstyle::Language
+    #include "../XStyleType.hpp"       // xstyle::Rule, xstyle::Severity, xstyle::Language
     #include <string_view>          // std::string_view
     #include <optional>             // std::optional
     #include <string>               // std::string

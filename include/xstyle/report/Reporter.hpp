@@ -19,8 +19,8 @@ File Description:
     #define _Attribute
     #define _IOManip
     #include <utils/utils.hpp>      // _hot, _cold, _nodiscard, utils::iomanip::Color
-    #include "XStyleType.hpp"       // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
-    #include "SourceFile.hpp"       // xstyle::SourceFile
+    #include "../XStyleType.hpp"       // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
+    #include "../source/SourceFile.hpp"       // xstyle::SourceFile
     #include <ostream>              // std::ostream
     #include <string>               // std::string
     #include <vector>               // std::vector

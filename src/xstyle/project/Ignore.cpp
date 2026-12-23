@@ -13,10 +13,10 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/Ignore.hpp"
-#include "xstyle/Rules.hpp"
+#include "xstyle/project/Ignore.hpp"
+#include "xstyle/engine/Rules.hpp"
 #include "xstyle/Tools.hpp"
-#include "xstyle/Git.hpp"
+#include "xstyle/project/Git.hpp"
 #include <functional>
 #include <algorithm>
 #include <fstream>

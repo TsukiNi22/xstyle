@@ -18,9 +18,9 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>      // _hot, _cold, _nodiscard
-    #include "XStyleType.hpp"       // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
-    #include "SourceFile.hpp"       // xstyle::SourceFile
-    #include "Ignore.hpp"           // xstyle::Ignore
+    #include "../XStyleType.hpp"       // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
+    #include "../source/SourceFile.hpp"       // xstyle::SourceFile
+    #include "../project/Ignore.hpp"           // xstyle::Ignore
     #include <string_view>          // std::string_view
     #include <vector>               // std::vector
 

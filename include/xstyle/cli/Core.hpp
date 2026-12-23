@@ -19,11 +19,11 @@ File Description:
     #define _Attribute
     #define _Arguments
     #include <utils/utils.hpp>      // _cold, _nodiscard, utils::arguments::ArgParser
-    #include "SourceFile.hpp"       // xstyle::SourceFile
-    #include "XStyleType.hpp"       // xstyle::Options, xstyle::Language, xstyle::AppliedFix
-    #include "Checker.hpp"          // xstyle::Checker
-    #include "Config.hpp"           // xstyle::Config
-    #include "Ignore.hpp"           // xstyle::Ignore, xstyle::PathRule
+    #include "../source/SourceFile.hpp"       // xstyle::SourceFile
+    #include "../XStyleType.hpp"       // xstyle::Options, xstyle::Language, xstyle::AppliedFix
+    #include "../engine/Checker.hpp"          // xstyle::Checker
+    #include "../project/Config.hpp"           // xstyle::Config
+    #include "../project/Ignore.hpp"           // xstyle::Ignore, xstyle::PathRule
     #include <filesystem>           // std::filesystem::path
     #include <optional>             // std::optional
     #include <utility>              // std::pair

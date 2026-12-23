@@ -18,7 +18,7 @@ File Description:
     /* type */
     #define _Attribute
     #include <utils/utils.hpp>      // _hot, _cold, _nodiscard
-    #include "XStyleType.hpp"       // xstyle::Language, xstyle::Fix
+    #include "../XStyleType.hpp"       // xstyle::Language, xstyle::Fix
     #include <filesystem>           // std::filesystem::path
     #include <cstdint>              // std::uint8_t
     #include <string>               // std::string

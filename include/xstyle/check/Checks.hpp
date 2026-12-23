@@ -19,7 +19,7 @@ File Description:
     #define _Attribute
     #include <utils/utils.hpp>      // _hot, _cold, _nodiscard
     #include "../XStyleType.hpp"    // xstyle::Issue, xstyle::Fix, xstyle::ProjectInfo
-    #include "../SourceFile.hpp"    // xstyle::SourceFile
+    #include "../source/SourceFile.hpp"    // xstyle::SourceFile
     #include <string_view>          // std::string_view
     #include <optional>             // std::optional
     #include <string>               // std::string

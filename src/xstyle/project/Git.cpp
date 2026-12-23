@@ -14,7 +14,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/Tools.hpp"
-#include "xstyle/Git.hpp"
+#include "xstyle/project/Git.hpp"
 #include <unistd.h>
 #include <fcntl.h>
 #include <sstream>

@@ -13,7 +13,7 @@ File Description:
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/Config.hpp"
+#include "xstyle/project/Config.hpp"
 #include "xstyle/Tools.hpp"
 #include <functional>
 #include <algorithm>

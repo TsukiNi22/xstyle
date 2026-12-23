@@ -14,8 +14,8 @@ File Description:
 #define _Attribute
 #define _IOManip
 #include <utils/utils.hpp>
-#include "xstyle/Reporter.hpp"
-#include "xstyle/Rules.hpp"
+#include "xstyle/report/Reporter.hpp"
+#include "xstyle/engine/Rules.hpp"
 #include "xstyle/Tools.hpp"
 #include <functional>
 #include <algorithm>
