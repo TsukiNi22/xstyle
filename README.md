@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.7.0): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.7.1): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -511,8 +511,8 @@ cmake --build $BUILD_DIR --target get_unregistered_files  # .cpp files missing f
 
 | Path | Content |
 | ---- | ------- |
-| `src/xstyle/` | Sources: `main.cpp` (entry), `Core.cpp` (arguments, run), `Checker.cpp`, `Reporter.cpp`, `Rules.cpp`, `check/` (one file per family of rules) |
-| `include/xstyle/` | Headers |
+| `src/xstyle/` | Sources: `main.cpp` (entry), one folder per domain: `cli/`, `engine/`, `source/`, `check/` (`asm/`, `cpp/`, `script/`), `project/`, `report/`, `generate/` |
+| `include/xstyle/` | Headers, same folders |
 | `assets/fonts/ansi_shadow.flf` | Banner font of the file headers (`--header`), embedded at build time (`build/generated/xstyle/Font.hpp`) |
 | `tests/xstyle/` | Unit tests (GoogleTest) + command line tests (`ctest`) |
 | `cmake/package/` | CMake package config and the CPack scripts (Arch packages) |

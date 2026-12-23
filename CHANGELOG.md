@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.7.1 - 2026-12-23
+### Changed
+- Sources and headers split into one folder per domain
+- Options described by one table, shared helpers; same behavior
+
+### Fixed
+- `CPP-THIS`: a qualified return type made a free function a member
+- `CPP-THIS`: `--fix` no more adds `this->` in such free functions
+
 ## v1.7.0 - 2026-12-18
 ### Added
 - `ASM-DATA-STRADDLE` (unforgivable, `--force`): a reservation of 2 to 8 bytes (`resX`, `times`) crossing an 8 bytes boundary of its section (`resb 7` then `resb 2`), or able to cross it in a section aligned on less than 8; `alignb N` inserted before it
