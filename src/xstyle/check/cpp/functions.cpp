@@ -44,8 +44,10 @@ _hot static bool member_function_(const xstyle::SourceFile& file, const std::siz
         const xstyle::Scope parent = file.getBraces()[brace.parent].kind;
         if (parent == xstyle::Scope::Class || parent == xstyle::Scope::Struct) return true;
     }
+    // The name only: a :: of the return type (std::string name_(void)) qualifies nothing
+    static const std::regex qualified(R"(::\s*(?:~?\w+|operator\b[^(]*)\s*$)");
     const std::size_t open = brace.header.find('(');
-    return open != std::string::npos && brace.header.substr(0, open).find("::") != std::string::npos;
+    return open != std::string::npos && std::regex_search(brace.header.substr(0, open), qualified);
 }
 
 _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project, xstyle::check::Issues& issues)
