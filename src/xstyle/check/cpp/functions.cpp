@@ -254,8 +254,9 @@ _hot void returns_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& pr
         const std::size_t open = statement.find('(', xstyle::start_of(match, 3));
         const std::size_t close = matching_(statement, open);
         if (close == std::string::npos || xstyle::trim(statement.substr(close + 1)).rfind(';', 0) != 0) continue;
-        issues.add(file, i, xstyle::start_of(match, 3), "CPP-UNCHECKED-RETURN", "Result of " + name + "() ignored",
-            "use it (check the error), or write (void)" + name + "(...); to ignore it on purpose");
+        // Reported at the start of the whole call: the (void) goes before its qualifier (::, ns::)
+        issues.add(file, i, code[i].find_first_not_of(" \t"), "CPP-UNCHECKED-RETURN", "Result of " + name + "() ignored",
+            "use it (check the error), or write (void)" + match[1].str() + qualifier + name + "(...); to ignore it on purpose");
     }
 }
 

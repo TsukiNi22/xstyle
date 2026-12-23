@@ -94,11 +94,11 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf 'typedef struct Node {\\n    int v;\\n} Node;\\n\\nint getValue(Node* node)\\n{\\n    return node->v;\\n}\\n' > $d/f.c && $0 --rtk --r34 -c C-TYPE-NAME,C-FUNC-NAME,C-PTR-CHECK $d/f.c; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.CRules PROPERTIES PASS_REGULAR_EXPRESSION "= 4 issues")
-    # The result of a function of the project ignored (C and C++), (void) accepted
+    # The result of a function of the project ignored (C and C++), (void) accepted, a qualified call reported at its ::
     add_test(NAME Cli.UncheckedReturn
-        COMMAND sh -c "d=$(mktemp -d) && printf 'int f(void);\\n\\nvoid g(void)\\n{\\n    f();\\n    (void)f();\\n}\\n' > $d/f.cpp && cd $d && $0 --rtk --r34 -c CPP-UNCHECKED-RETURN f.cpp; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+        COMMAND sh -c "d=$(mktemp -d) && printf 'int f(void);\\n\\nvoid g(void)\\n{\\n    f();\\n    (void)f();\\n    ::f();\\n}\\n' > $d/f.cpp && cd $d && $0 --rtk --r34 -c CPP-UNCHECKED-RETURN f.cpp; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
-    set_tests_properties(Cli.UncheckedReturn PROPERTIES PASS_REGULAR_EXPRESSION "5:5 CPP-UNCHECKED-RETURN.*= 1 issues")
+    set_tests_properties(Cli.UncheckedReturn PROPERTIES PASS_REGULAR_EXPRESSION "5:5 CPP-UNCHECKED-RETURN.*7:5 CPP-UNCHECKED-RETURN.*= 2 issues")
     # Assembly (NASM): a function falling through, a syscall number without its name
     add_test(NAME Cli.AsmRules
         COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global first\\n\\nfirst:\\n    mov rax, 1\\n    syscall\\n\\n_second:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-FALLTHROUGH,ASM-SYSCALL-COMMENT $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
