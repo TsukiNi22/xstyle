@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.7.2 - 2026-12-23
+### Fixed
+- `CPP-CLASS-BLOCK`: `signals:`, `Q_SIGNALS:` and `public slots:` sections of Qt classes, and `Q_OBJECT` above a block marker, no more reported
+- `CPP-THIS`: names inside `SIGNAL(...)` / `SLOT(...)` no more taken for members (`--fix` broke the connection)
+- A `= {}` default argument no more makes the body of its function read as an initializer list
+
 ## v1.7.1 - 2026-12-23
 ### Changed
 - Sources and headers split into one folder per domain
