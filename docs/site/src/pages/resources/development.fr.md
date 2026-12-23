@@ -33,8 +33,8 @@ cmake --build build --parallel $(nproc)   # ./unit_tests à la racine
 
 | Chemin | Contenu |
 |---|---|
-| `src/xstyle/` | `main.cpp` (entrée), `Core.cpp` (arguments, lancement), `Checker.cpp` (règles et boucle de correction), `Reporter.cpp`, `Rules.cpp` (table des règles), `check/` (un fichier par famille) |
-| `include/xstyle/` | headers |
+| `src/xstyle/` | `main.cpp` (entrée), `cli/` (options, actions), `engine/` (table des règles, boucle de correction), `source/` (lecture, masquage, scopes), `check/` (un fichier par famille ; `asm/`, `cpp/`, `script/`), `project/` (configuration, ignore, git), `report/` (terminal, Markdown, JSON, RTK), `generate/` (en-têtes de fichiers, R34) |
+| `include/xstyle/` | headers, mêmes dossiers |
 | `assets/fonts/ansi_shadow.flf` | police de la bannière des en-têtes, embarquée à la compilation |
 | `tests/xstyle/` | tests unitaires (GoogleTest) et tests de la ligne de commande (`ctest`) |
 | `docs/site/` | sources de ce site (Markdown + générateurs `gen/`) |

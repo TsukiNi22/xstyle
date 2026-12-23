@@ -88,7 +88,7 @@ It stops as soon as a round fixes nothing, and in any case after 32 rounds.
 :::
 
 :::technical
-Three guards: a pass with no fix ends the loop; a fix whose new lines equal the old ones is dropped (a no-op would loop forever); `FIX_PASSES` (32, `include/xstyle/Checker.hpp`) bounds the rest.
+Three guards: a pass with no fix ends the loop; a fix whose new lines equal the old ones is dropped (a no-op would loop forever); `FIX_PASSES` (32, `include/xstyle/engine/Checker.hpp`) bounds the rest.
 :::
 
 | Guard | Where |
@@ -97,7 +97,7 @@ Three guards: a pass with no fix ends the loop; a fix whose new lines equal the 
 | fix equal to the current lines → skipped | `Checker::fix` |
 | at most 32 passes | `FIX_PASSES` |
 
-`Checker::fix` is in `src/xstyle/Checker.cpp`, `FIX_PASSES` in `include/xstyle/Checker.hpp`.
+`Checker::fix` is in `src/xstyle/engine/Checker.cpp`, `FIX_PASSES` in `include/xstyle/engine/Checker.hpp`.
 
 ## Pitfalls {#pitfalls}
 
