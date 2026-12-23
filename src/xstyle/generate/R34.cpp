@@ -11,8 +11,8 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/Tools.hpp"
 #include "xstyle/generate/R34.hpp"
+#include "xstyle/Tools.hpp"
 #include <system_error>
 
 /* R34 */

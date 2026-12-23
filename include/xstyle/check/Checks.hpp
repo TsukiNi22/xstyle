@@ -17,13 +17,13 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>      // _hot, _cold, _nodiscard
-    #include "../XStyleType.hpp"    // xstyle::Issue, xstyle::Fix, xstyle::ProjectInfo
+    #include <utils/utils.hpp>             // _hot, _cold, _nodiscard
     #include "../source/SourceFile.hpp"    // xstyle::SourceFile
-    #include <string_view>          // std::string_view
-    #include <optional>             // std::optional
-    #include <string>               // std::string
-    #include <vector>               // std::vector
+    #include "../XStyleType.hpp"           // xstyle::Issue, xstyle::Fix, xstyle::ProjectInfo
+    #include <string_view>                 // std::string_view
+    #include <optional>                    // std::optional
+    #include <string>                      // std::string
+    #include <vector>                      // std::vector
 
     //----------------------------------------------------------------//
     /* DEFINE */
@@ -34,16 +34,22 @@ File Description:
 
 namespace xstyle::check { // namespace start
 //----------------------------------------------------------------//
-/* TYPEDEF */
-
-using Issues = std::vector<xstyle::Issue>;
-
-//----------------------------------------------------------------//
 /* STRUCT */
 
 struct TypeGuess {
     std::string type; // empty = unknown
     bool certain = false; // false: guessed from the usage / the name, can be wrong
+};
+
+//----------------------------------------------------------------//
+/* CLASS */
+
+// The issues found in a file
+class Issues: public std::vector<xstyle::Issue> {
+    public:
+        // ---------- Pre-Function -------- //
+        _hot xstyle::Issue& add(const xstyle::SourceFile& file, const std::size_t line, const std::size_t column, std::string_view code,
+            const std::string& message, const std::string& suggestion = "", const std::optional<xstyle::Fix>& fix = std::nullopt); // line / column 0-based, line NO_INDEX = whole file
 };
 
 //----------------------------------------------------------------//
@@ -68,9 +74,7 @@ _hot _nodiscard xstyle::check::TypeGuess python_return_type(const std::vector<st
 _hot _nodiscard xstyle::check::TypeGuess python_parameter_type(const std::vector<std::string>& code, const std::size_t def, const std::string& name,
     const std::string& value); // value: default value (empty: none)
 
-/* issue */
-_hot _nodiscard xstyle::Issue make_issue(const xstyle::SourceFile& file, const std::size_t line, const std::size_t column, std::string_view code,
-    const std::string& message, const std::string& suggestion = "", const std::optional<xstyle::Fix>& fix = std::nullopt); // line / column 0-based, line NO_INDEX = whole file
+/* fix */
 _hot _nodiscard inline xstyle::Fix replace_line(const std::size_t line, const std::string& content)                                        {return xstyle::Fix{xstyle::FixKind::Replace, line, 1, {content}};};
 _hot _nodiscard inline xstyle::Fix replace_lines(const std::size_t line, const std::size_t count, const std::vector<std::string>& content) {return xstyle::Fix{xstyle::FixKind::Replace, line, count, content};};
 

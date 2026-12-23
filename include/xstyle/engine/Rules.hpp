@@ -17,12 +17,12 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>      // _cold, _nodiscard
+    #include <utils/utils.hpp>         // _cold, _nodiscard
     #include "../XStyleType.hpp"       // xstyle::Rule, xstyle::Severity, xstyle::Language
-    #include <string_view>          // std::string_view
-    #include <optional>             // std::optional
-    #include <string>               // std::string
-    #include <vector>               // std::vector
+    #include <string_view>             // std::string_view
+    #include <optional>                // std::optional
+    #include <string>                  // std::string
+    #include <vector>                  // std::vector
 
 namespace xstyle { // namespace start
 //----------------------------------------------------------------//
@@ -33,6 +33,8 @@ _cold _nodiscard const std::vector<xstyle::Rule>& rules(void);
 _cold _nodiscard const xstyle::Rule* find_rule(std::string_view code); // nullptr when unknown
 _cold _nodiscard bool rule_applies(const xstyle::Rule& rule, const xstyle::Language language);
 _cold _nodiscard bool match_code(std::string_view code, std::string_view pattern); // exact, prefix (CPP / CPP-*) or *
+_hot _nodiscard bool matches_any(std::string_view code, const std::vector<std::string>& patterns); // one of them (match_code)
+_cold _nodiscard bool is_code_pattern(const std::string& text); // a rule code, a prefix or a pattern, as written after -c or a xstyle: comment
 _cold _nodiscard const xstyle::RuleDoc* find_doc(std::string_view code); // documentation (link, details) of the rules that have one, else nullptr
 
 /* names */

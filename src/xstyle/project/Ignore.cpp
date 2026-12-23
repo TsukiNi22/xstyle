@@ -15,8 +15,8 @@ File Description:
 #include <utils/utils.hpp>
 #include "xstyle/project/Ignore.hpp"
 #include "xstyle/engine/Rules.hpp"
-#include "xstyle/Tools.hpp"
 #include "xstyle/project/Git.hpp"
+#include "xstyle/Tools.hpp"
 #include <functional>
 #include <algorithm>
 #include <fstream>

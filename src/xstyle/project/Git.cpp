@@ -13,8 +13,8 @@ File Description:
 #define _Encapsulation
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/Tools.hpp"
 #include "xstyle/project/Git.hpp"
+#include "xstyle/Tools.hpp"
 #include <unistd.h>
 #include <fcntl.h>
 #include <sstream>

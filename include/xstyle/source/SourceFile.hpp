@@ -17,12 +17,12 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>      // _hot, _cold, _nodiscard
+    #include <utils/utils.hpp>         // _hot, _cold, _nodiscard
     #include "../XStyleType.hpp"       // xstyle::Language, xstyle::Fix
-    #include <filesystem>           // std::filesystem::path
-    #include <cstdint>              // std::uint8_t
-    #include <string>               // std::string
-    #include <vector>               // std::vector
+    #include <filesystem>              // std::filesystem::path
+    #include <cstdint>                 // std::uint8_t
+    #include <string>                  // std::string
+    #include <vector>                  // std::vector
 
     //----------------------------------------------------------------//
     /* DEFINE */
@@ -61,6 +61,8 @@ struct Brace {
     std::string name; // class / namespace name
     bool isStatic = false;
     std::size_t parent = NO_INDEX;
+
+    _hot _nodiscard inline std::size_t firstLine(void) const {return this->headerLine == NO_INDEX ? this->openLine : this->headerLine;};
 };
 
 struct LineInfo {

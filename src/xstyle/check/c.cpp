@@ -47,27 +47,6 @@ _hot static std::size_t function_name_(const std::string& header, std::string& n
     return static_cast<std::size_t>(match.position(0) + match.length(0) - 1);
 }
 
-_hot static std::vector<std::string> parameters_(const std::string& header, const std::size_t open) // the text of each parameter
-{
-    std::vector<std::string> parameters;
-    std::string current;
-    int depth = 0;
-
-    for (std::size_t j = open + 1; j < header.size(); ++j) {
-        const char c = header[j];
-        if (c == '(' || c == '[') ++depth;
-        if ((c == ')' || c == ']') && depth-- == 0) break;
-        if (c == ',' && depth == 0) {
-            parameters.push_back(xstyle::trim(current));
-            current.clear();
-            continue;
-        }
-        current += c;
-    }
-    if (!xstyle::trim(current).empty()) parameters.push_back(xstyle::trim(current));
-    return parameters;
-}
-
 _hot static std::string parameter_name_(const std::string& parameter, bool& pointer) // last identifier ((*name)(...) for a function pointer)
 {
     static const std::regex functionPointer(R"(\(\s*\*\s*(\w+)\s*\))");
@@ -99,7 +78,6 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
     static const std::regex typedefSimple(R"(^\s*typedef\b[^;{}]*?(?:\(\s*\*\s*(\w+)\s*\)\s*\(.*\)|\b(\w+)\s*(?:\[[^\]]*\]\s*)*)\s*;)");
     static const std::regex closing(R"(^\s*\}\s*(\w+)\s*;)");
     static const std::regex enumValue(R"(^\s*([A-Za-z_]\w*)\s*(?:=[^,]*)?,?\s*$)");
-    static const std::regex upper(R"(^[A-Z][A-Z0-9_]*$)");
     static const std::regex typedefName(R"(^_?[a-z][a-z0-9_]*_t$)");
     const std::vector<std::string>& code = file.getCode();
     const std::vector<xstyle::Brace>& braces = file.getBraces();
@@ -108,8 +86,8 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
     // Typedef name: snake_case ending with _t
     const std::function<void(std::size_t, std::size_t, const std::string&)> typedef_ = [&](const std::size_t line, const std::size_t column, const std::string& name) {
         if (!std::regex_match(name, typedefName))
-            issues.push_back(xstyle::check::make_issue(file, line, column, "C-TYPE-NAME", "Typedef " + name + " not in snake_case ending with _t",
-                "typedef ... " + to_snake_(name.ends_with("_t") ? name.substr(0, name.size() - 2) : name) + "_t;"));
+            issues.add(file, line, column, "C-TYPE-NAME", "Typedef " + name + " not in snake_case ending with _t",
+                "typedef ... " + to_snake_(name.ends_with("_t") ? name.substr(0, name.size() - 2) : name) + "_t;");
     };
 
     for (const xstyle::Brace& brace: braces) {
@@ -121,9 +99,9 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
             const std::string suffix = std::string("_") + kind[0];
             if (!snake_(name) || !name.ends_with(suffix)) {
                 const std::size_t column = code[brace.headerLine].find(name);
-                issues.push_back(xstyle::check::make_issue(file, brace.headerLine, column == std::string::npos ? 0 : column, "C-TYPE-NAME",
+                issues.add(file, brace.headerLine, column == std::string::npos ? 0 : column, "C-TYPE-NAME",
                     kind + " " + name + " not in snake_case ending with " + suffix,
-                    kind + " " + to_snake_(name.ends_with(suffix) ? name.substr(0, name.size() - 2) : name) + suffix + " {"));
+                    kind + " " + to_snake_(name.ends_with(suffix) ? name.substr(0, name.size() - 2) : name) + suffix + " {");
             }
         }
         // typedef struct x_s {...} x_t;
@@ -134,9 +112,9 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         if (brace.kind != xstyle::Scope::Enum || brace.closeLine == NO_INDEX) continue;
         for (std::size_t i = brace.openLine + 1; i < brace.closeLine; ++i) {
             if (info[i].preprocessor || !std::regex_match(code[i], match, enumValue)) continue;
-            if (!std::regex_match(match[1].str(), upper))
-                issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(1)), "C-TYPE-NAME", "Enum value " + match[1].str() + " not in UPPER_SNAKE",
-                    "rename it in UPPER_SNAKE"));
+            if (!xstyle::is_constant_name(match[1].str()))
+                issues.add(file, i, static_cast<std::size_t>(match.position(1)), "C-TYPE-NAME", "Enum value " + match[1].str() + " not in UPPER_SNAKE",
+                    "rename it in UPPER_SNAKE");
         }
     }
 
@@ -153,7 +131,6 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
 _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
 {
     static const std::regex declaration(R"(^\s*(?:(?:const|static|volatile|register|unsigned|signed|struct|union|enum|long|short|extern)\s+)*(\w+)(?:\s+const)?(?:\s*\*+\s*|\s+)(?:const\s+)?(\w+)\s*(=|;|\[|,))");
-    static const std::regex upper(R"(^[A-Z][A-Z0-9_]*$)");
     const std::vector<std::string>& code = file.getCode();
     const std::vector<xstyle::LineInfo>& info = file.getInfo();
     const std::vector<xstyle::Brace>& braces = file.getBraces();
@@ -162,7 +139,7 @@ _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& i
     const std::function<void(std::size_t, std::size_t, const std::string&, const std::string&)> report = [&](const std::size_t line, const std::size_t column,
         const std::string& what, const std::string& name) {
         if (name.empty() || snake_(name) || name == "main" || !reported.insert(what + name + std::to_string(line)).second) return;
-        issues.push_back(xstyle::check::make_issue(file, line, column, "C-FUNC-NAME", what + " " + name + " not in snake_case", "rename it " + to_snake_(name)));
+        issues.add(file, line, column, "C-FUNC-NAME", what + " " + name + " not in snake_case", "rename it " + to_snake_(name));
     };
 
     // Functions & their parameters (definitions)
@@ -171,10 +148,10 @@ _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         std::string name;
         const std::size_t open = function_name_(brace.header, name);
         if (open == std::string::npos) continue;
-        const std::size_t line = brace.headerLine == NO_INDEX ? brace.openLine : brace.headerLine;
+        const std::size_t line = brace.firstLine();
         const std::size_t column = code[line].find(name + "(") != std::string::npos ? code[line].find(name + "(") : code[line].find(name);
         report(line, column == std::string::npos ? 0 : column, "Function", name);
-        for (const std::string& parameter: parameters_(brace.header, open)) {
+        for (const std::string& parameter: xstyle::split_list(brace.header, open + 1)) {
             bool pointer = false;
             const std::string parameterName = parameter_name_(parameter, pointer);
             report(line, 0, "Parameter", parameterName);
@@ -194,7 +171,7 @@ _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         }
         if (!std::regex_search(code[i], match, declaration) || keyword_(match[1].str()) || keyword_(match[2].str())) continue;
         const std::string name = match[2].str();
-        if (!info[i].inFunction && code[i].find("const") != std::string::npos && std::regex_match(name, upper)) continue; // global constant
+        if (!info[i].inFunction && code[i].find("const") != std::string::npos && xstyle::is_constant_name(name)) continue; // global constant
         report(i, static_cast<std::size_t>(match.position(2)), info[i].inFunction ? "Variable" : "Global", name);
     }
 }
@@ -214,7 +191,7 @@ _hot static void pointers_(const xstyle::SourceFile& file, xstyle::check::Issues
         const std::size_t open = function_name_(brace.header, name);
         if (open == std::string::npos || name == "main") continue;
         std::vector<std::string> pointers;
-        for (const std::string& parameter: parameters_(brace.header, open)) {
+        for (const std::string& parameter: xstyle::split_list(brace.header, open + 1)) {
             bool pointer = false;
             const std::string parameterName = parameter_name_(parameter, pointer);
             if (pointer && !parameterName.empty()) pointers.push_back(parameterName);
@@ -238,15 +215,11 @@ _hot static void pointers_(const xstyle::SourceFile& file, xstyle::check::Issues
             }
         }
         if (missing.empty()) continue;
-        std::string list;
-        std::string test;
-        for (const std::string& pointer: missing) {
-            list += (list.empty() ? "" : ", ") + pointer;
-            test += (test.empty() ? "!" : " || !") + pointer;
-        }
-        const std::size_t line = brace.headerLine == NO_INDEX ? brace.openLine : brace.headerLine;
-        issues.push_back(xstyle::check::make_issue(file, line, 0, "C-PTR-CHECK", "Pointer parameter" + std::string(missing.size() > 1 ? "s " : " ") + list + " of " + name + " dereferenced before being checked",
-            "check it first: if (" + test + ") return KO;"));
+        const std::string list = xstyle::join(missing, ", ");
+        const std::string test = "!" + xstyle::join(missing, " || !");
+        const std::size_t line = brace.firstLine();
+        issues.add(file, line, 0, "C-PTR-CHECK", "Pointer parameter" + std::string(missing.size() > 1 ? "s " : " ") + list + " of " + name + " dereferenced before being checked",
+            "check it first: if (" + test + ") return KO;");
     }
 }
 
@@ -266,8 +239,8 @@ _hot static void sizes_(const xstyle::SourceFile& file, xstyle::check::Issues& i
             std::string name;
             (void)function_name_(brace.header, name);
             if (lines > C_MAX_FUNCTION_LINES)
-                issues.push_back(xstyle::check::make_issue(file, brace.headerLine == NO_INDEX ? brace.openLine : brace.headerLine, 0, "C-FUNC-LENGTH",
-                    "Function " + name + ": " + std::to_string(lines) + " lines of code (max " + std::to_string(C_MAX_FUNCTION_LINES) + ")", "split it in smaller functions"));
+                issues.add(file, brace.firstLine(), 0, "C-FUNC-LENGTH",
+                    "Function " + name + ": " + std::to_string(lines) + " lines of code (max " + std::to_string(C_MAX_FUNCTION_LINES) + ")", "split it in smaller functions");
         }
 
         // Nesting: the control blocks (if / for / while / switch / do / else) around, up to the function (a bare { } is not a level)
@@ -276,9 +249,9 @@ _hot static void sizes_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         for (std::size_t p = b; p != NO_INDEX && braces[p].kind != xstyle::Scope::Function; p = braces[p].parent)
             if (braces[p].kind == xstyle::Scope::Control) ++depth;
         if (depth == C_MAX_NESTING + 1) // the first level too deep only (its content is the same problem)
-            issues.push_back(xstyle::check::make_issue(file, brace.headerLine == NO_INDEX ? brace.openLine : brace.headerLine, code[brace.openLine].find_first_not_of(' '),
+            issues.add(file, brace.firstLine(), code[brace.openLine].find_first_not_of(' '),
                 "C-NESTING", "Control block nested " + std::to_string(depth) + " levels deep (max " + std::to_string(C_MAX_NESTING) + ")",
-                "early returns, or move the inner loop / condition to a function"));
+                "early returns, or move the inner loop / condition to a function");
     }
 }
 

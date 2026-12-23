@@ -29,6 +29,11 @@ File Description:
 
     #define FIX_PASSES 32 // Maximum passes of the fix loop (a fix can reveal another issue)
 
+//----------------------------------------------------------------//
+/* STRUCT */
+
+namespace xstyle::check { class Issues; }
+
 namespace xstyle { // namespace start
 //----------------------------------------------------------------//
 /* CLASS */
@@ -44,9 +49,9 @@ class Checker {
         _hot _nodiscard bool chosen_(std::string_view code, const bool fix) const; // -c / --fix CODES
         _hot _nodiscard bool selected_(std::string_view code, const bool fix) const; // chosen and not ignored (-i)
         _hot _nodiscard bool suppressed_(const std::vector<xstyle::Directive>& directives, const xstyle::Issue& issue) const;
-        _hot void unused_(const xstyle::SourceFile& file, const std::vector<xstyle::Directive>& directives, std::vector<xstyle::Issue>& issues) const; // G-UNUSED-IGNORE
+        _hot void unused_(const xstyle::SourceFile& file, const std::vector<xstyle::Directive>& directives, xstyle::check::Issues& issues) const; // G-UNUSED-IGNORE
         _hot _nodiscard bool changed_(const xstyle::SourceFile& file, const std::size_t line) const;
-        _hot _nodiscard std::vector<xstyle::Issue> raw_(const xstyle::SourceFile& file, bool& templateFile) const; // every issue, before any selection
+        _hot _nodiscard xstyle::check::Issues raw_(const xstyle::SourceFile& file, bool& templateFile) const; // every issue, before any selection
         _hot _nodiscard std::vector<xstyle::Issue> run_(const xstyle::SourceFile& file, const bool fix, std::vector<xstyle::Issue>* ignored = nullptr) const;
 
     public:

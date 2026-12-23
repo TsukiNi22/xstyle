@@ -17,11 +17,11 @@ File Description:
 
     /* type */
     #define _Attribute
-    #include <utils/utils.hpp>      // _cold, _nodiscard
+    #include <utils/utils.hpp>         // _cold, _nodiscard
     #include "../XStyleType.hpp"       // xstyle::ProjectInfo, xstyle::Language
-    #include <filesystem>           // std::filesystem::path
-    #include <string>               // std::string
-    #include <vector>               // std::vector
+    #include <filesystem>              // std::filesystem::path
+    #include <string>                  // std::string
+    #include <vector>                  // std::vector
 
     //----------------------------------------------------------------//
     /* DEFINE */

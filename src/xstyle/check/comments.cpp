@@ -185,8 +185,8 @@ _hot static void class_blocks_(const xstyle::SourceFile& file, xstyle::check::Is
             const std::size_t at = lines[line].find_first_not_of(" \t");
             if (kind == Member::Data) {
                 if (!block.empty())
-                    issues.push_back(xstyle::check::make_issue(file, line, at, "CPP-CLASS-BLOCK", "Data member under the " + block + " block of " + owner.name,
-                        "members first, before the blocks of the visibility"));
+                    issues.add(file, line, at, "CPP-CLASS-BLOCK", "Data member under the " + block + " block of " + owner.name,
+                        "members first, before the blocks of the visibility");
                 continue;
             }
             const std::string& place = expected.at(kind);
@@ -194,8 +194,8 @@ _hot static void class_blocks_(const xstyle::SourceFile& file, xstyle::check::Is
             std::string hint = "it goes in the " + place + " block";
             if (kind == Member::Defined && block == "Pre-Function") hint = "move it to the Function block (inline one-liner), or keep the declaration here and define it in the .cpp";
             if (kind == Member::Declared && block == "Function") hint = "move it to the Pre-Function block (defined in the .cpp), or define it here {...};";
-            issues.push_back(xstyle::check::make_issue(file, line, at, "CPP-CLASS-BLOCK", what.at(kind) + (block.empty() ? " outside the class blocks" : " in the " + block + " block")
-                + " of " + owner.name, hint));
+            issues.add(file, line, at, "CPP-CLASS-BLOCK", what.at(kind) + (block.empty() ? " outside the class blocks" : " in the " + block + " block")
+                + " of " + owner.name, hint);
         }
     }
 }
@@ -225,10 +225,10 @@ _hot void xstyle::check::comments(const xstyle::SourceFile& file, xstyle::check:
         const bool empty = next >= lines.size() || (marker_(lines, next) > 0 && !child) || closing_(lines[next]) || (isLabel && std::regex_match(lines[next], label));
         if (!empty) continue;
         if (isLabel)
-            issues.push_back(xstyle::check::make_issue(file, i, lines[i].find("/*"), "CPP-ORPHAN-GROUP", "Group label with nothing under it", "", xstyle::check::replace_lines(i, 1, {})));
+            issues.add(file, i, lines[i].find("/*"), "CPP-ORPHAN-GROUP", "Group label with nothing under it", "", xstyle::check::replace_lines(i, 1, {}));
         else
-            issues.push_back(xstyle::check::make_issue(file, i, lines[i].find("//"), "CPP-EMPTY-SECTION", "Section / class block with nothing linked to it", "",
-                xstyle::check::replace_lines(i, size, {})));
+            issues.add(file, i, lines[i].find("//"), "CPP-EMPTY-SECTION", "Section / class block with nothing linked to it", "",
+                xstyle::check::replace_lines(i, size, {}));
         i += std::max<std::size_t>(size, 1) - 1;
     }
 
@@ -253,8 +253,8 @@ _hot void xstyle::check::comments(const xstyle::SourceFile& file, xstyle::check:
         for (std::size_t k = 0; k < block.size(); ++k) {
             const std::size_t width = static_cast<std::size_t>(block[k].length(1));
             if (!block[k][3].matched) {
-                issues.push_back(xstyle::check::make_issue(file, i + k, static_cast<std::size_t>(block[k].length(1)), "CPP-INCLUDE-COMMENT", "Include without trailing comment",
-                    xstyle::trim(lines[i + k]) + (file.getLanguage() == xstyle::Language::C ? " // what is used (malloc, size_t...)" : " // what is used (std::x, utils::y...)")));
+                issues.add(file, i + k, static_cast<std::size_t>(block[k].length(1)), "CPP-INCLUDE-COMMENT", "Include without trailing comment",
+                    xstyle::trim(lines[i + k]) + (file.getLanguage() == xstyle::Language::C ? " // what is used (malloc, size_t...)" : " // what is used (std::x, utils::y...)"));
                 continue;
             }
             columns.insert(static_cast<std::size_t>(block[k].position(3)));
@@ -274,7 +274,7 @@ _hot void xstyle::check::comments(const xstyle::SourceFile& file, xstyle::check:
                 const std::string head = block[k][1].str();
                 fixed.push_back(head + std::string(longest + gap - head.size(), ' ') + block[k][3].str());
             }
-            issues.push_back(xstyle::check::make_issue(file, i, 0, "CPP-COMMENT-ALIGN", "Include comments not aligned", "", xstyle::check::replace_lines(i, end - i, fixed)));
+            issues.add(file, i, 0, "CPP-COMMENT-ALIGN", "Include comments not aligned", "", xstyle::check::replace_lines(i, end - i, fixed));
         }
         i = end;
     }

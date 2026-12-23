@@ -18,15 +18,23 @@ File Description:
     /* type */
     #define _Attribute
     #define _IOManip
-    #include <utils/utils.hpp>      // _hot, _cold, _nodiscard, utils::iomanip::Color
-    #include "../XStyleType.hpp"       // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
+    #include <utils/utils.hpp>                // _hot, _cold, _nodiscard, utils::iomanip::Color
     #include "../source/SourceFile.hpp"       // xstyle::SourceFile
-    #include <ostream>              // std::ostream
-    #include <string>               // std::string
-    #include <vector>               // std::vector
-    #include <map>                  // std::map
+    #include "../XStyleType.hpp"              // xstyle::Options, xstyle::ProjectInfo, xstyle::Issue, xstyle::AppliedFix
+    #include "../Tools.hpp"                   // xstyle::pad
+    #include <ostream>                        // std::ostream
+    #include <string>                         // std::string
+    #include <vector>                         // std::vector
+    #include <array>                          // std::array
+    #include <map>                            // std::map
 
 namespace xstyle { // namespace start
+//----------------------------------------------------------------//
+/* DEFINE */
+
+// Every severity, the worst first (order of the counters)
+inline constexpr std::array<xstyle::Severity, 4> SEVERITIES = {xstyle::Severity::Unforgivable, xstyle::Severity::Major, xstyle::Severity::Minor, xstyle::Severity::Negligible};
+
 //----------------------------------------------------------------//
 /* CLASS */
 
@@ -56,6 +64,9 @@ class Reporter {
         _cold _nodiscard std::string markdown_(void) const;
         _cold _nodiscard std::string json_(void) const;
         _cold _nodiscard std::string rtk_(void) const; // --rtk
+
+        // ------------ Function ---------- //
+        _cold _nodiscard inline std::string gutter_(const std::string& label, const bool tty) const {return this->paint_(xstyle::pad(label, 7, true) + " | ", utils::iomanip::Color::BrightBlack, tty);}; // left column of a detail line
 
     public:
         // ---------- Pre-Function -------- //

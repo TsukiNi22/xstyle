@@ -100,6 +100,9 @@ set(SRC
 set(SRC_SHARED
     # Command line
     src/xstyle/cli/Core.cpp
+    src/xstyle/cli/Options.cpp
+    src/xstyle/cli/Actions.cpp
+    src/xstyle/cli/Information.cpp
     src/xstyle/cli/Completion.cpp
 
     # Project (detection, config, ignored paths, git)
@@ -110,25 +113,45 @@ set(SRC_SHARED
 
     # Source file & tools
     src/xstyle/source/SourceFile.cpp
+    src/xstyle/source/Mask.cpp
+    src/xstyle/source/Scopes.cpp
     src/xstyle/Tools.cpp
 
     # Engine (selection, rules)
     src/xstyle/engine/Checker.cpp
+    src/xstyle/engine/Directives.cpp
     src/xstyle/engine/Rules.cpp
 
     # Output
     src/xstyle/report/Reporter.cpp
+    src/xstyle/report/Terminal.cpp
+    src/xstyle/report/Markdown.cpp
+    src/xstyle/report/Json.cpp
+    src/xstyle/report/Rtk.cpp
     src/xstyle/generate/Header.cpp
     src/xstyle/generate/R34.cpp
 
     # Checks
     src/xstyle/check/generic.cpp
-    src/xstyle/check/cpp.cpp
+    src/xstyle/check/cpp/cpp.cpp
+    src/xstyle/check/cpp/usage.cpp
+    src/xstyle/check/cpp/layout.cpp
+    src/xstyle/check/cpp/preprocessor.cpp
+    src/xstyle/check/cpp/functions.cpp
+    src/xstyle/check/cpp/classes.cpp
     src/xstyle/check/c.cpp
-    src/xstyle/check/asm.cpp
+    src/xstyle/check/asm/asm.cpp
+    src/xstyle/check/asm/parse.cpp
+    src/xstyle/check/asm/values.cpp
+    src/xstyle/check/asm/names.cpp
+    src/xstyle/check/asm/layout.cpp
+    src/xstyle/check/asm/data.cpp
+    src/xstyle/check/asm/stack.cpp
+    src/xstyle/check/asm/functions.cpp
     src/xstyle/check/libutils.cpp
-    src/xstyle/check/script.cpp
-    src/xstyle/check/typing.cpp
+    src/xstyle/check/script/python.cpp
+    src/xstyle/check/script/shell.cpp
+    src/xstyle/check/script/typing.cpp
     src/xstyle/check/cmake.cpp
     src/xstyle/check/comments.cpp
     src/xstyle/check/rust.cpp

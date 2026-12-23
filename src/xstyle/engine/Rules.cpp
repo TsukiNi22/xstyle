@@ -18,6 +18,7 @@ File Description:
 #include <cctype>
 #include <string>
 #include <vector>
+#include <regex>
 
 /* catalogue */
 _cold const std::vector<xstyle::Rule>& xstyle::rules(void)
@@ -229,6 +230,17 @@ _cold bool xstyle::match_code(std::string_view code, std::string_view pattern)
     if (pattern.ends_with('*')) return code.starts_with(pattern.substr(0, pattern.size() - 1));
     // CPP -> every CPP-*, CPP-NAMESPACE -> every CPP-NAMESPACE-*
     return code.size() > pattern.size() && code.starts_with(pattern) && code[pattern.size()] == '-';
+}
+
+_hot bool xstyle::matches_any(std::string_view code, const std::vector<std::string>& patterns)
+{
+    return std::any_of(patterns.begin(), patterns.end(), [code](const std::string& pattern) {return xstyle::match_code(code, pattern);});
+}
+
+_cold bool xstyle::is_code_pattern(const std::string& text)
+{
+    static const std::regex pattern(R"(^(\*|[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-?\*?)$)");
+    return std::regex_match(text, pattern);
 }
 
 /* names */

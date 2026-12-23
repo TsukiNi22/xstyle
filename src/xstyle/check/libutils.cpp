@@ -104,12 +104,12 @@ _hot static void includes_(const xstyle::SourceFile& file, const xstyle::Project
                 if (k == root && !section.empty() && !covered_(section, defined)) fixed.push_back(xstyle::indentation(lines[root]) + "#define " + section);
                 if (k != i) fixed.push_back(lines[k]);
             }
-            issues.push_back(xstyle::check::make_issue(file, i, 0, "LU-INCLUDE", message, suggestion, xstyle::check::replace_lines(first, last - first + 1, fixed)));
+            issues.add(file, i, 0, "LU-INCLUDE", message, suggestion, xstyle::check::replace_lines(first, last - first + 1, fixed));
         } else {
             std::vector<std::string> fixed;
             if (!section.empty() && !covered_(section, defined)) fixed.push_back(indent + "#define " + section);
             fixed.push_back(indent + "#include <utils/utils.hpp>" + match[3].str());
-            issues.push_back(xstyle::check::make_issue(file, i, 0, "LU-INCLUDE", message, "", xstyle::check::replace_lines(i, 1, fixed)));
+            issues.add(file, i, 0, "LU-INCLUDE", message, "", xstyle::check::replace_lines(i, 1, fixed));
         }
         return; // one at a time: the root include moves
     }
@@ -124,17 +124,15 @@ _hot static void includes_(const xstyle::SourceFile& file, const xstyle::Project
     for (const std::string& section: missing)
         fixed.push_back(xstyle::indentation(lines[root]) + "#define " + section);
     fixed.push_back(lines[root]);
-    std::string list;
-    for (const std::string& section: missing)
-        list += (list.empty() ? "" : ", ") + section;
+    const std::string list = xstyle::join(missing, ", ");
 
     if (defined.empty() && missing.empty())
-        issues.push_back(xstyle::check::make_issue(file, root, 0, "LU-BARE-INCLUDE", "<utils/utils.hpp> without #define _Section (every section included)",
-            "#define the sections used (_Exception, _Attribute...) right before it"));
+        issues.add(file, root, 0, "LU-BARE-INCLUDE", "<utils/utils.hpp> without #define _Section (every section included)",
+            "#define the sections used (_Exception, _Attribute...) right before it");
     else if (defined.empty())
-        issues.push_back(xstyle::check::make_issue(file, root, 0, "LU-BARE-INCLUDE", "<utils/utils.hpp> without #define _Section (uses " + list + ")", "", xstyle::check::replace_lines(root, 1, fixed)));
+        issues.add(file, root, 0, "LU-BARE-INCLUDE", "<utils/utils.hpp> without #define _Section (uses " + list + ")", "", xstyle::check::replace_lines(root, 1, fixed));
     else if (!missing.empty())
-        issues.push_back(xstyle::check::make_issue(file, root, 0, "LU-SECTION", "Section(s) used but not defined: " + list, "", xstyle::check::replace_lines(root, 1, fixed)));
+        issues.add(file, root, 0, "LU-SECTION", "Section(s) used but not defined: " + list, "", xstyle::check::replace_lines(root, 1, fixed));
 }
 
 /* checks: attributes & migrations */
@@ -179,7 +177,7 @@ _hot static void names_(const xstyle::SourceFile& file, const xstyle::ProjectInf
             std::string fixed = lines[i];
             for (const Replacement& r: replacements)
                 fixed.replace(r.pos, r.length, r.text);
-            issues.push_back(xstyle::check::make_issue(file, i, replacements.back().pos, "LU-ATTRIBUTE", "Standard attribute, libutils macro available", "", xstyle::check::replace_line(i, fixed)));
+            issues.add(file, i, replacements.back().pos, "LU-ATTRIBUTE", "Standard attribute, libutils macro available", "", xstyle::check::replace_line(i, fixed));
         }
 
         // Deprecated names (migration aliases of the installed libutils)
@@ -204,10 +202,7 @@ _hot static void names_(const xstyle::SourceFile& file, const xstyle::ProjectInf
             }
         }
         if (renamed.empty()) continue;
-        std::string list;
-        for (const std::string& r: renamed)
-            list += (list.empty() ? "" : ", ") + r;
-        issues.push_back(xstyle::check::make_issue(file, i, first, "LU-MIGRATION", "Deprecated libutils name: " + list, "", xstyle::check::replace_line(i, fixed)));
+        issues.add(file, i, first, "LU-MIGRATION", "Deprecated libutils name: " + xstyle::join(renamed, ", "), "", xstyle::check::replace_line(i, fixed));
     }
 }
 
@@ -258,7 +253,7 @@ _hot static void reinvent_(const xstyle::SourceFile& file, xstyle::check::Issues
             // The raw patterns must be inside a string, not in a comment
             if (pattern.raw && !xstyle::is_blank(file.getComments()[i].substr(static_cast<std::size_t>(match.position(0)), 1))) continue;
             reported.insert(pattern.code);
-            issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), pattern.code, pattern.message, pattern.suggestion));
+            issues.add(file, i, static_cast<std::size_t>(match.position(0)), pattern.code, pattern.message, pattern.suggestion);
         }
     }
 }

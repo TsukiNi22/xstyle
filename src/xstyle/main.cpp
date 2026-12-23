@@ -14,17 +14,16 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/cli/Core.hpp"
+#include "xstyle/Tools.hpp"
 #include <algorithm>
 #include <exception>
 #include <iostream>
-#include <cstdlib>
 #include <string>
 
 _cold static bool rtk_mode(const int argc, char* argv[])
 {
     // --rtk / XSTYLE_RTK=1: errors on one plain line too (the parser may fail before the options exist)
-    const char* env = std::getenv("XSTYLE_RTK");
-    return std::any_of(argv, argv + argc, [](const char* arg) {return std::string(arg) == "--rtk";}) || (env && std::string(env) != "0" && std::string(env) != "");
+    return std::any_of(argv, argv + argc, [](const char* arg) {return std::string(arg) == "--rtk";}) || xstyle::env_flag("XSTYLE_RTK");
 }
 
 _cold int main(int argc, char* argv[])

@@ -63,16 +63,16 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
 
         // Errors: no unwrap / panic in the code that can fail (tests excepted)
         if (!test && line.find("unwrap") != std::string::npos && std::regex_search(line, match, unwrap))
-            issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNWRAP", ".unwrap() can panic",
-                "propagate with ? and a context (.map_err(|e| format!(\"...: {e}\"))?, anyhow .context(\"...\")?) or handle the error"));
+            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNWRAP", ".unwrap() can panic",
+                "propagate with ? and a context (.map_err(|e| format!(\"...: {e}\"))?, anyhow .context(\"...\")?) or handle the error");
         if (line.find('!') != std::string::npos || line.find("exit") != std::string::npos) {
             if (std::regex_search(line, match, panic)) {
                 const std::string macro = match[1].str();
                 const bool unfinished = macro == "todo" || macro == "unimplemented";
                 if (unfinished || (!binary && !test))
-                    issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), "RS-PANIC",
+                    issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-PANIC",
                         unfinished ? macro + "! left in the code" : (macro.empty() ? "process::exit" : macro + "!") + std::string(" in library code"),
-                        unfinished ? "implement it, or return an error (Err(...)) describing the limitation" : "return a Result with an error message, the binary decides how to exit"));
+                        unfinished ? "implement it, or return an error (Err(...)) describing the limitation" : "return a Result with an error message, the binary decides how to exit");
             }
         }
 
@@ -80,8 +80,8 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
         if (line.find("::*") != std::string::npos && std::regex_search(line, match, glob)) {
             const std::string path = match[1].str();
             if (path != "super" && !path.ends_with("prelude"))
-                issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), "RS-GLOB-IMPORT", "Glob import of " + path,
-                    "use " + path + "::{Name, Other};"));
+                issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-GLOB-IMPORT", "Glob import of " + path,
+                    "use " + path + "::{Name, Other};");
         }
 
         // Naming (rustfmt / rustc conventions)
@@ -90,8 +90,8 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
         };
         for (const auto &[pattern, expected, kind]: namings) {
             if (!std::regex_search(line, match, *pattern) || std::regex_match(match[1].str(), *expected)) continue;
-            issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(1)), "RS-NAMING", kind + " " + match[1].str() + " not in "
-                + (expected == &snake ? "snake_case" : expected == &pascal ? "PascalCase" : "UPPER_SNAKE"), "rename it (rustfmt / clippy conventions)"));
+            issues.add(file, i, static_cast<std::size_t>(match.position(1)), "RS-NAMING", kind + " " + match[1].str() + " not in "
+                + (expected == &snake ? "snake_case" : expected == &pascal ? "PascalCase" : "UPPER_SNAKE"), "rename it (rustfmt / clippy conventions)");
         }
 
         // unsafe needs its justification
@@ -100,8 +100,8 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
             for (std::size_t k = i; k > 0 && k + 3 > i && !justified; --k)
                 justified = comments[k - 1].find("SAFETY") != std::string::npos;
             if (!justified)
-                issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNSAFE", "unsafe block without // SAFETY: comment",
-                    "// SAFETY: why the invariants hold (on the line above)"));
+                issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNSAFE", "unsafe block without // SAFETY: comment",
+                    "// SAFETY: why the invariants hold (on the line above)");
         }
 
         // Errors on stderr (the message is read on the real line, the code is masked)
@@ -110,12 +110,12 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
             if (std::regex_search(lines[i].substr(pos), errorText)) {
                 std::string fixed = lines[i];
                 fixed.replace(pos, 8, "eprintln!");
-                issues.push_back(xstyle::check::make_issue(file, i, pos, "RS-PRINT-ERROR", "Error printed on stdout", "", xstyle::check::replace_line(i, fixed)));
+                issues.add(file, i, pos, "RS-PRINT-ERROR", "Error printed on stdout", "", xstyle::check::replace_line(i, fixed));
             }
         }
 
         // Debug leftovers
         if (line.find("dbg!") != std::string::npos && std::regex_search(line, match, dbg))
-            issues.push_back(xstyle::check::make_issue(file, i, static_cast<std::size_t>(match.position(0)), "RS-DBG", "dbg! left in the code", "remove it (or a log / eprintln! kept on purpose)"));
+            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-DBG", "dbg! left in the code", "remove it (or a log / eprintln! kept on purpose)");
     }
 }

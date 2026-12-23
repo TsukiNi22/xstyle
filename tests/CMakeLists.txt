@@ -37,7 +37,7 @@ endif()
 
 set(SRC
     # Rules
-    xstyle/Rules.cpp
+    xstyle/engine/Rules.cpp
 )
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 

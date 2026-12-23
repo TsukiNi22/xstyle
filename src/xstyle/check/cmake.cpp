@@ -44,13 +44,13 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
         if (!std::regex_match(lines[i], bannerLine) || !std::regex_match(lines[i + 1], match, title) || !std::regex_match(lines[i + 2], bannerLine)) continue;
         for (const std::size_t b: {i, i + 2})
             if (lines[b] != banner)
-                issues.push_back(xstyle::check::make_issue(file, b, 0, "CMAKE-BANNER", "Section banner not '# ' + 25 '='", "", xstyle::check::replace_line(b, banner)));
+                issues.add(file, b, 0, "CMAKE-BANNER", "Section banner not '# ' + 25 '='", "", xstyle::check::replace_line(b, banner));
         const std::string name = xstyle::lower(match[1].str());
         for (std::size_t r = 0; r < order.size(); ++r) {
             if (std::none_of(order[r].begin(), order[r].end(), [&](const std::string& n) {return name.starts_with(n);})) continue;
             if (r < rank)
-                issues.push_back(xstyle::check::make_issue(file, i + 1, 2, "CMAKE-SECTION-ORDER", "Section '" + match[1].str() + "' after '" + previous + "'",
-                    "cmake-style order: Options, Compilateur & Standard, Requirement, Warnings, Sources, Special Targets, Release, Dependencies, Modes, Installation, Utils, Package Building"));
+                issues.add(file, i + 1, 2, "CMAKE-SECTION-ORDER", "Section '" + match[1].str() + "' after '" + previous + "'",
+                    "cmake-style order: Options, Compilateur & Standard, Requirement, Warnings, Sources, Special Targets, Release, Dependencies, Modes, Installation, Utils, Package Building");
             else {
                 rank = r;
                 previous = match[1].str();
@@ -69,7 +69,7 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
         fixed.insert(fixed.begin(), lines[i]);
         xstyle::Fix fix = xstyle::check::replace_lines(projectLine, i - projectLine + 1, fixed);
         fix.unsafe = true; // the compiler really changes (it was ignored)
-        issues.push_back(xstyle::check::make_issue(file, i, 0, "CMAKE-COMPILER-ORDER", "CMAKE_CXX_COMPILER set after project(): ignored", "", fix));
+        issues.add(file, i, 0, "CMAKE-COMPILER-ORDER", "CMAKE_CXX_COMPILER set after project(): ignored", "", fix);
     }
 
     // Sources: explicit list, every source of src/ registered
@@ -79,8 +79,8 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
     for (std::size_t i = 0; i < code.size(); ++i) {
         if (std::regex_search(code[i], glob) && std::regex_search(lines[i], sourceGlob)) {
             globbed = true;
-            issues.push_back(xstyle::check::make_issue(file, i, 0, "CMAKE-GLOB-SOURCES", "Sources globbed (a new file is only built after a re-configure)",
-                "explicit set(SRC ...) with group comments (cmake-style)"));
+            issues.add(file, i, 0, "CMAKE-GLOB-SOURCES", "Sources globbed (a new file is only built after a re-configure)",
+                "explicit set(SRC ...) with group comments (cmake-style)");
         }
         if (srcLine == NO_INDEX && std::regex_search(code[i], setSrc)) {
             srcLine = i;
@@ -114,6 +114,6 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
         }
         xstyle::Fix fix = xstyle::check::replace_lines(srcEnd, 1, fixed);
         fix.unsafe = true;
-        issues.push_back(xstyle::check::make_issue(file, srcLine, 0, "CMAKE-UNREGISTERED", source + " is not in set(SRC ...)", "", fix));
+        issues.add(file, srcLine, 0, "CMAKE-UNREGISTERED", source + " is not in set(SRC ...)", "", fix);
     }
 }
