@@ -60,6 +60,21 @@ static std::size_t single_statements_(const std::string& content) // count of CP
     return count;
 }
 
+TEST(CppFunctions, HelperOfAHeaderIsNotAMember)
+{
+    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_helper.cpp";
+    std::ofstream(path) << "void Foo::run(void)\n{\n    helper_();\n}\n";
+    const xstyle::SourceFile file(path, "xstyle_helper.cpp", xstyle::Language::Cpp);
+    xstyle::ProjectInfo project;
+    project.helpers = {"helper_"};
+    xstyle::check::Issues issues;
+
+    xstyle::check::cpp(file, project, issues);
+    for (const xstyle::Issue& issue: issues)
+        EXPECT_NE(issue.code, "CPP-THIS");
+    std::filesystem::remove(path);
+}
+
 TEST(CppFunctions, FreeFunctionWithQualifiedTypesStaysInTheCpp)
 {
     EXPECT_EQ(single_statements_("namespace {\n\nstd::string outer(const std::string& text)\n{\n    return inner(text);\n}\n\n}\n"), 0u);

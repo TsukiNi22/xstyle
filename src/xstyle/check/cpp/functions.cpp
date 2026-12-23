@@ -136,7 +136,8 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
             }
             if (!members[s]) continue;
             for (std::sregex_iterator it(segment.begin(), segment.end(), privateCall); it != std::sregex_iterator(); ++it)
-                if (!freeFunctions.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str())) positions.insert(xstyle::start_of(*it, 2));
+                if (!freeFunctions.contains((*it)[2].str()) && !project.helpers.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str()))
+                    positions.insert(xstyle::start_of(*it, 2));
         }
         // SLOT() / SIGNAL() of Qt stringify their argument: this-> inside would name another method
         static const std::regex stringified(R"(\b(?:SIGNAL|SLOT)\s*\()");

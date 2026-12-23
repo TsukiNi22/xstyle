@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CPP-THIS`: names inside `SIGNAL(...)` / `SLOT(...)` no more taken for members (`--fix` broke the connection)
 - A `= {}` default argument no more makes the body of its function read as an initializer list
 - `CPP-SINGLE-STATEMENT`: a free function local to the `.cpp` no more reported for the qualified types of its signature
+- `CPP-THIS`: a free helper `name_` declared in a header of the project no more taken for a member
 
 ## v1.7.1 - 2026-12-23
 ### Changed

@@ -164,6 +164,7 @@ struct ProjectInfo {
     bool cProject = false; // .c sources and no C++ ones in the whole project: its .h are C
     std::unordered_set<std::string> returning; // free functions of the project returning a value (their result must be used or cast to (void))
     std::unordered_set<std::string> voidFunctions; // free functions of the project returning void (a name in both sets is ambiguous: never reported)
+    std::unordered_set<std::string> helpers; // unqualified free functions named name_ (declared in a header: called without this->)
 };
 
 struct Options {

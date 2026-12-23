@@ -186,6 +186,7 @@ _cold static void declarations_(const std::filesystem::path& path, const xstyle:
         const std::string prefix = xstyle::trim(std::regex_replace(match[1].str(), noise, " "));
         const std::string name = match[3].str();
         if (prefix.empty() || name.starts_with("~") || name == "operator" || prefix.find_first_of("=(.") != std::string::npos || prefix.find("return") != std::string::npos) continue;
+        if (match[2].str().empty() && name.ends_with('_')) project.helpers.insert(name); // not an out of line member
         if (prefix == "void") project.voidFunctions.insert(name);
         else if (std::regex_match(prefix, type)) project.returning.insert(name);
     }
