@@ -39,6 +39,7 @@ set(SRC
     # Rules
     xstyle/engine/Rules.cpp
     # Checks
+    xstyle/check/Comments.cpp
     xstyle/check/cpp/Functions.cpp
 )
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})

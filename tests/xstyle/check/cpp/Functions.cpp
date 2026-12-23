@@ -43,3 +43,8 @@ TEST(CppFunctions, OutOfLineMemberNeedsThis)
     EXPECT_EQ(this_lines_("void Foo::run(void)\n{\n    step_();\n}\n"), std::vector<std::size_t>{3});
     EXPECT_EQ(this_lines_("std::string a::Foo::operator()(void)\n{\n    return step_();\n}\n"), std::vector<std::size_t>{3});
 }
+
+TEST(CppFunctions, QtSlotNamesAreNotMembers)
+{
+    EXPECT_TRUE(this_lines_("void Foo::run(void)\n{\n    connect(this, SIGNAL(done_()), this, SLOT(onDone_(int)));\n}\n").empty());
+}

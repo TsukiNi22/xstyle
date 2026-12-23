@@ -75,6 +75,10 @@ _hot void xstyle::SourceFile::scopes_(void)
                 // Access specifier: not part of the next declaration
                 restart();
                 continue;
+            } else if (c == '{' && paren > 0 && j + 1 < code.size() && code[j + 1] == '}') {
+                header += "{}"; // = {} default argument: the header of the function goes on
+                ++j;
+                continue;
             } else if (c == '{') {
                 xstyle::Brace brace;
                 brace.openLine = i;

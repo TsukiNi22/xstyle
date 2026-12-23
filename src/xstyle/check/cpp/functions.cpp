@@ -138,6 +138,17 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
             for (std::sregex_iterator it(segment.begin(), segment.end(), privateCall); it != std::sregex_iterator(); ++it)
                 if (!freeFunctions.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str())) positions.insert(xstyle::start_of(*it, 2));
         }
+        // SLOT() / SIGNAL() of Qt stringify their argument: this-> inside would name another method
+        static const std::regex stringified(R"(\b(?:SIGNAL|SLOT)\s*\()");
+        for (std::sregex_iterator it(line.begin(), line.end(), stringified); it != std::sregex_iterator(); ++it) {
+            const std::size_t from = xstyle::start_of(*it, 0);
+            std::size_t end = from + xstyle::length_of(*it, 0);
+            for (int depth = 1; end < line.size() && depth > 0; ++end) {
+                if (line[end] == '(') ++depth;
+                else if (line[end] == ')') --depth;
+            }
+            std::erase_if(positions, [from, end](const std::size_t pos) {return pos >= from && pos < end;});
+        }
         std::string fixed = lines[i];
         for (std::set<std::size_t>::const_reverse_iterator it = positions.rbegin(); it != positions.rend(); ++it)
             fixed.insert(*it, "this->");

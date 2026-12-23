@@ -109,7 +109,9 @@ _hot static void class_blocks_(const xstyle::SourceFile& file, xstyle::check::Is
 {
     // in a class using the blocks: Pre-Function = declared only, Function = defined in the header, Constructor /
     // Destructor = theirs, members before the blocks; the Operator block and the operators are free (hint of the skill)
-    static const std::regex visibility(R"(^(?:public|private|protected)\s*:.*$)");
+    static const std::regex visibility(R"(^(?:public|private|protected)(?:\s+(?:slots|Q_SLOTS))?\s*:.*$)");
+    static const std::regex signals(R"(^(?:signals|Q_SIGNALS)\s*:.*$)"); // Qt: no body to place, no block
+    static const std::regex qtMacro(R"(^Q_[A-Z_]+\s*(?:\(.*\))?$)"); // Q_OBJECT, Q_PROPERTY(...): a statement without ;
     static const std::map<Member, std::string> expected = {{Member::Declared, "Pre-Function"}, {Member::Defined, "Function"},
         {Member::Constructor, "Constructor"}, {Member::Destructor, "Destructor"}};
     static const std::map<Member, std::string> what = {{Member::Data, "Data member"}, {Member::Declared, "Function declared without body"},
@@ -137,9 +139,11 @@ _hot static void class_blocks_(const xstyle::SourceFile& file, xstyle::check::Is
             }
             const std::string marker = block_of_(lines[l]);
             const std::string start = xstyle::trim(code[l]);
-            if (!marker.empty() || start.empty() || std::regex_match(start, visibility)) {
+            const bool qtSignals = std::regex_match(start, signals);
+            if (!marker.empty() || start.empty() || qtSignals || std::regex_match(start, qtMacro) || std::regex_match(start, visibility)) {
                 if (!marker.empty()) block = marker;
-                else if (!start.empty()) block.clear(); // a new visibility: its own blocks
+                else if (qtSignals) block = "Signals";
+                else if (std::regex_match(start, visibility)) block.clear(); // a new visibility: its own blocks
                 ++l;
                 continue;
             }
@@ -181,7 +185,7 @@ _hot static void class_blocks_(const xstyle::SourceFile& file, xstyle::check::Is
             const Member kind = nested ? Member::Skip : member_kind_(text, owner.name, body);
             const std::size_t line = l;
             l = std::max(k, l) + 1;
-            if (kind == Member::Skip || kind == Member::Operator || block == "Operator") continue;
+            if (kind == Member::Skip || kind == Member::Operator || block == "Operator" || block == "Signals") continue;
             const std::size_t at = lines[line].find_first_not_of(" \t");
             if (kind == Member::Data) {
                 if (!block.empty())
