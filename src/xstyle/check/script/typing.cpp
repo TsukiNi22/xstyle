@@ -129,8 +129,8 @@ _hot xstyle::check::TypeGuess xstyle::check::python_expression_type(const std::s
     // Calls: builtins / stdlib, then the methods
     if (std::regex_match(e, match, call) && wrapped_(e.substr(match[1].length()), '(', ')') && builtins.contains(match[1].str()))
         return {builtins.at(match[1].str()), true};
-    if (std::regex_search(e, match, method) && wrapped_(e.substr(static_cast<std::size_t>(match.position(0)) + 1 + match[1].length()), '(', ')') && methods.contains(match[1].str())) {
-        const std::string receiver = e.substr(0, static_cast<std::size_t>(match.position(0)));
+    if (std::regex_search(e, match, method) && wrapped_(e.substr(xstyle::start_of(match) + 1 + match[1].length()), '(', ')') && methods.contains(match[1].str())) {
+        const std::string receiver = e.substr(0, xstyle::start_of(match));
         const xstyle::check::TypeGuess owner = xstyle::check::python_expression_type(receiver);
         return {methods.at(match[1].str()), owner.type == "str" && owner.certain && match[1].str() != "read" && match[1].str() != "readlines"};
     }

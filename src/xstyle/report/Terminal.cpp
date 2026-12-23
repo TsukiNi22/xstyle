@@ -111,14 +111,7 @@ _cold std::string xstyle::Reporter::fixes_(const bool tty, const std::vector<std
         if (!this->_options.dryRun) continue;
         std::vector<std::string> before = fix.before;
         std::vector<std::string> after = fix.after;
-        while (!before.empty() && !after.empty() && before.front() == after.front()) {
-            before.erase(before.begin());
-            after.erase(after.begin());
-        }
-        while (!before.empty() && !after.empty() && before.back() == after.back()) {
-            before.pop_back();
-            after.pop_back();
-        }
+        xstyle::trim_common(before, after);
         for (std::size_t i = 0; i < before.size() && i < 8; ++i)
             out << this->paint_("    - " + before[i], utils::iomanip::Color::Red, tty) << "\n";
         for (std::size_t i = 0; i < after.size() && i < 8; ++i)

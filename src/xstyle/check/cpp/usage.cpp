@@ -44,23 +44,23 @@ _hot void usage_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
 
         const bool usingWord = line.find("using") != std::string::npos;
         if (cpp && usingWord && std::regex_search(line, match, usingNamespace) && !match[1].str().ends_with("literals"))
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "CPP-USING-NAMESPACE", "using namespace " + match[1].str(),
+            issues.add(file, i, xstyle::start_of(match), "CPP-USING-NAMESPACE", "using namespace " + match[1].str(),
                 "remove it and write the fully qualified names (" + match[1].str() + "::...)");
         if (cpp && usingWord && std::regex_search(line, match, usingStd))
-            issues.add(file, i, static_cast<std::size_t>(match.position(1)), "CPP-USING-STD", "using " + match[1].str(), "remove it and write " + match[1].str());
+            issues.add(file, i, xstyle::start_of(match, 1), "CPP-USING-STD", "using " + match[1].str(), "remove it and write " + match[1].str());
 
         // NULL -> nullptr (every occurrence of the line)
         if (cpp && line.find("NULL") != std::string::npos && std::regex_search(line, match, null)) {
             std::string fixed = lines[i];
             for (std::size_t pos = line.rfind("NULL"); pos != std::string::npos; pos = pos == 0 ? std::string::npos : line.rfind("NULL", pos - 1))
                 if ((pos == 0 || !xstyle::is_word(line[pos - 1])) && (pos + 4 >= line.size() || !xstyle::is_word(line[pos + 4]))) fixed.replace(pos, 4, "nullptr");
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "CPP-NULL", "NULL instead of nullptr", "", xstyle::check::replace_line(i, fixed));
+            issues.add(file, i, xstyle::start_of(match), "CPP-NULL", "NULL instead of nullptr", "", xstyle::check::replace_line(i, fixed));
         }
 
         // typedef A B; -> using B = A;
         if (cpp && line.find("typedef") != std::string::npos && std::regex_search(line, match, typedefWord)) {
             std::smatch simple;
-            const std::size_t column = static_cast<std::size_t>(match.position(0));
+            const std::size_t column = xstyle::start_of(match);
             if (std::regex_match(lines[i], simple, typedefSimple) && simple[2].str().find_first_of("{}") == std::string::npos)
                 issues.add(file, i, column, "CPP-TYPEDEF", "typedef", "",
                     xstyle::check::replace_line(i, simple[1].str() + "using " + simple[3].str() + " = " + simple[2].str() + ";" + simple[4].str()));
@@ -71,7 +71,7 @@ _hot void usage_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         // auto (iterators and structured bindings excepted)
         if (!cpp || line.find("auto") == std::string::npos) continue;
         for (std::sregex_iterator it(line.begin(), line.end(), autoWord); it != std::sregex_iterator(); ++it) {
-            const std::size_t pos = static_cast<std::size_t>(it->position(0));
+            const std::size_t pos = xstyle::start_of(*it);
             const std::string after = line.substr(pos + 4);
             std::smatch name;
             if (std::regex_search(after, autoBinding)) continue;
@@ -105,7 +105,7 @@ _hot void names_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         // Macros: UPPER_SNAKE or _lower / _Section
         if (info[i].preprocessor) {
             if (std::regex_search(line, match, define) && !std::regex_match(match[1].str(), macro) && match[1].str() != guard)
-                issues.add(file, i, static_cast<std::size_t>(match.position(1)), "CPP-MACRO-NAME", "Macro " + match[1].str() + " not in UPPER_SNAKE",
+                issues.add(file, i, xstyle::start_of(match, 1), "CPP-MACRO-NAME", "Macro " + match[1].str() + " not in UPPER_SNAKE",
                     "#define " + xstyle::lower(match[1].str()) + " -> UPPER_SNAKE (or _lower for an attribute macro)");
             continue;
         }
@@ -115,12 +115,12 @@ _hot void names_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         const bool typeWord = line.find("class") != std::string::npos || line.find("struct") != std::string::npos || line.find("enum") != std::string::npos
             || line.find("union") != std::string::npos;
         for (std::sregex_iterator it(line.begin(), typeWord ? line.end() : line.begin(), typeHead); it != std::sregex_iterator(); ++it) {
-            const std::size_t pos = static_cast<std::size_t>(it->position(0));
+            const std::size_t pos = xstyle::start_of(*it);
             const std::string before = xstyle::trim(line.substr(0, pos));
             if (!before.empty() && (before.back() == '<' || before.back() == ',')) continue;
             const std::string name = (*it)[2].str();
             if (!std::regex_match(name, pascal))
-                issues.add(file, i, static_cast<std::size_t>(it->position(2)), "CPP-CLASS-NAME", "Type " + name + " not in PascalCase", "rename it in PascalCase");
+                issues.add(file, i, xstyle::start_of(*it, 2), "CPP-CLASS-NAME", "Type " + name + " not in PascalCase", "rename it in PascalCase");
         }
 
         // Data members of a class (private / protected): _camelCase (static constants in UPPER_SNAKE)

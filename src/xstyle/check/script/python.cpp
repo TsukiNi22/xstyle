@@ -61,7 +61,7 @@ _hot void xstyle::check::python(const xstyle::SourceFile& file, xstyle::check::I
             issues.add(file, i, 0, "PY-BARE-EXCEPT", "Bare except: catches everything (KeyboardInterrupt, SystemExit...)",
                 "except <ExpectedError> as e: (with an explicit message on stderr)");
         if (std::regex_search(code[i], match, printError)) {
-            const std::size_t column = static_cast<std::size_t>(match.position(0));
+            const std::size_t column = xstyle::start_of(match);
             const std::string fixed = stderr_write_(code[i], lines[i], column);
             if (fixed.empty())
                 issues.add(file, i, column, "PY-PRINT-ERROR", "Error printed with print(file=stderr)", "stderr.write(f\"...\\n\") then exit(<code>)");
@@ -72,8 +72,8 @@ _hot void xstyle::check::python(const xstyle::SourceFile& file, xstyle::check::I
         // Type hints: the certain ones are [auto-fix], the guessed ones [danger-fix], the others by hand
         if (std::regex_search(code[i], match, definition)) {
             const std::string name = match[1].str();
-            const std::size_t open = static_cast<std::size_t>(match.position(2));
-            const std::size_t close = open + static_cast<std::size_t>(match.length(2)); // index of ')'
+            const std::size_t open = xstyle::start_of(match, 2);
+            const std::size_t close = open + xstyle::length_of(match, 2); // index of ')'
             std::vector<std::pair<std::size_t, std::size_t>> spans = xstyle::split_top(std::string_view(code[i]).substr(0, close), open); // parameters <start, end>
             std::erase_if(spans, [&](const std::pair<std::size_t, std::size_t>& span) {return xstyle::is_blank(code[i].substr(span.first, span.second - span.first));});
             std::vector<std::string> missing;
@@ -82,7 +82,7 @@ _hot void xstyle::check::python(const xstyle::SourceFile& file, xstyle::check::I
             std::string certainLine = lines[i]; // only the certain hints
             std::string guessedLine = lines[i]; // certain + guessed hints
             if (!match[3].matched && name != "__init__") {
-                const std::string inlineBody = code[i].substr(static_cast<std::size_t>(match.position(0) + match.length(0)));
+                const std::string inlineBody = code[i].substr(xstyle::end_of(match));
                 const xstyle::check::TypeGuess type = xstyle::check::python_return_type(code, i, inlineBody, future);
                 missing.push_back("return");
                 if (type.type.empty()) unknown.push_back("return");
@@ -115,7 +115,7 @@ _hot void xstyle::check::python(const xstyle::SourceFile& file, xstyle::check::I
                 std::string message = "No type hint for: " + xstyle::join(missing, ", ") + " (" + name + ")";
                 if (!guessed.empty()) message += ", guessed: " + xstyle::join(guessed, ", ");
                 if (!unknown.empty() && unknown.size() < missing.size()) message += ", by hand: " + xstyle::join(unknown, ", ");
-                const std::size_t column = static_cast<std::size_t>(match.position(1));
+                const std::size_t column = xstyle::start_of(match, 1);
                 if (certainLine != lines[i]) {
                     issues.add(file, i, column, "PY-TYPE-HINTS", message, "", xstyle::check::replace_line(i, certainLine));
                 } else if (guessedLine != lines[i]) {
@@ -131,7 +131,7 @@ _hot void xstyle::check::python(const xstyle::SourceFile& file, xstyle::check::I
         // open() of a text file without encoding (the mode is read on the real line, the code is masked)
         for (std::sregex_iterator it(code[i].begin(), code[i].end(), openCall); it != std::sregex_iterator(); ++it) {
             // Arguments up to the matching parenthesis (open(os.path.join(a, b), "w", encoding="utf-8"))
-            const std::size_t start = static_cast<std::size_t>(it->position(0) + it->length(0));
+            const std::size_t start = xstyle::end_of(*it);
             std::size_t end = start;
             for (int depth = 1; end < code[i].size() && depth > 0; ++end)
                 depth += code[i][end] == '(' ? 1 : code[i][end] == ')' ? -1 : 0;

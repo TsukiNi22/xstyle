@@ -32,8 +32,8 @@ _hot static std::string bracket_tests_(const std::string& code, const std::strin
         // -a / -o and unquoted glob patterns don't mean the same thing in [[ ]]
         if (inner.find(" -a ") != std::string::npos || inner.find(" -o ") != std::string::npos) unsafe = true;
         for (std::sregex_iterator it(inner.begin(), inner.end(), comparison); it != std::sregex_iterator(); ++it) {
-            const std::size_t pos = j + 1 + static_cast<std::size_t>(it->position(1));
-            const std::string right = line.substr(pos, static_cast<std::size_t>(it->length(1)));
+            const std::size_t pos = j + 1 + xstyle::start_of(*it, 1);
+            const std::string right = line.substr(pos, xstyle::length_of(*it, 1));
             if (right[0] != '"' && right[0] != '\'' && right.find_first_of("*?[") != std::string::npos) unsafe = true;
         }
         tests.push_back({j, k});
@@ -86,7 +86,7 @@ _hot void xstyle::check::shell(const xstyle::SourceFile& file, xstyle::check::Is
     for (std::size_t i = 1; i < code.size(); ++i) {
         std::smatch match;
         if (!std::regex_search(code[i], match, singleTest)) continue;
-        const std::size_t column = static_cast<std::size_t>(match.position(0)) + (code[i][static_cast<std::size_t>(match.position(0))] == '[' || code[i][static_cast<std::size_t>(match.position(0))] == 't' ? 0 : 1);
+        const std::size_t column = xstyle::start_of(match) + (code[i][xstyle::start_of(match)] == '[' || code[i][xstyle::start_of(match)] == 't' ? 0 : 1);
         bool unsafe = false;
         const std::string fixed = bracket_tests_(code[i], lines[i], unsafe);
         if (fixed.empty()) {

@@ -53,14 +53,7 @@ _hot xstyle::Issue& xstyle::check::Issues::add(const xstyle::SourceFile& file, c
     std::vector<std::string> before(lines.begin() + static_cast<std::ptrdiff_t>(std::min(fix->line, lines.size())),
         lines.begin() + static_cast<std::ptrdiff_t>(std::min(fix->line + fix->count, lines.size())));
     std::vector<std::string> after = fix->lines;
-    while (!before.empty() && !after.empty() && before.front() == after.front()) {
-        before.erase(before.begin());
-        after.erase(after.begin());
-    }
-    while (!before.empty() && !after.empty() && before.back() == after.back()) {
-        before.pop_back();
-        after.pop_back();
-    }
+    xstyle::trim_common(before, after);
     if (after.empty()) {
         issue.suggestion = "(" + std::to_string(before.size()) + " line" + (before.size() > 1 ? "s" : "") + " removed)";
         return this->emplace_back(issue);
@@ -139,7 +132,7 @@ _hot void xstyle::check::generic(const xstyle::SourceFile& file, xstyle::check::
         std::smatch match;
         if ((comments[i].find("TODO") != std::string::npos || comments[i].find("FIXME") != std::string::npos || comments[i].find("XXX") != std::string::npos)
             && std::regex_search(comments[i], match, todo))
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "G-TODO", match[1].str() + " tag in a comment",
+            issues.add(file, i, xstyle::start_of(match), "G-TODO", match[1].str() + " tag in a comment",
                 "describe the limitation in a normal comment (or open an issue)");
 
         // Indentation multiple of 4 (code lines only, continuations are free)

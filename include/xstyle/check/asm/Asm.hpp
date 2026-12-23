@@ -83,13 +83,13 @@ struct Included {
 /* PROTOTYPE */
 
 /* parse */
-_hot std::string lower_(std::string s);
 _hot std::string family_(const std::string& operand); // 64-bit register of a general register (eax -> rax), empty if not one
 _hot bool register_name_(const std::string& word); // any register (general, segment, vector, rip...)
 _hot std::vector<std::string> registers_in_(const std::string& operand); // general registers read through an operand ([rdi + 8] -> rdi)
 _hot bool terminal_(const std::string& mnemonic); // never continues to the next line
 _hot bool writes_(const std::string& mnemonic); // writes its first operand
 _hot std::string target_(const std::string& operand); // label of a jump / call operand (short .loop -> .loop), empty for a register or a memory operand
+_hot std::vector<std::string> symbols_(const std::string& argument); // names of a global / extern line (name:type -> name)
 _hot std::vector<AsmLine> parse_(const xstyle::SourceFile& file);
 
 _hot inline bool jump_(const std::string& mnemonic)        {return mnemonic.starts_with("j") || mnemonic.starts_with("loop");};

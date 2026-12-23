@@ -43,6 +43,8 @@ struct StackState {
     std::map<std::string, std::size_t> changed; // line of the change of a register not restored
     std::set<std::string> stored; // callee-saved registers saved with a mov [rsp / rbp ...], reg
     bool operator==(const StackState& other) const = default;
+
+    _hot inline void prune(void) {if (this->depth) std::erase_if(this->slots, [this](const std::pair<const long, std::string>& slot) {return slot.first > *this->depth;});}; // popped slots
 };
 
 // A problem found by the stack analysis
@@ -64,7 +66,7 @@ _hot static void step_(StackState& state, const std::string& m, const std::vecto
     const std::function<void(long)> move = [&state](const long bytes) { // rsp -= bytes
         if (state.depth) *state.depth += bytes;
         if (state.misalign) state.misalign = ((*state.misalign - bytes) % 16 + 16) % 16;
-        if (state.depth) std::erase_if(state.slots, [&state](const std::pair<const long, std::string>& slot) {return slot.first > *state.depth;});
+        state.prune();
     };
     const std::function<void()> lost = [&state] {
         state.depth.reset();
@@ -82,7 +84,7 @@ _hot static void step_(StackState& state, const std::string& m, const std::vecto
     };
 
     if (m == "push" || m == "pushf" || m == "pushfq") {
-        const std::string reg = m == "push" && ops.size() == 1 && family_(ops[0]) == lower_(xstyle::trim(ops[0])) ? family_(ops[0]) : "";
+        const std::string reg = m == "push" && ops.size() == 1 && family_(ops[0]) == xstyle::lower(xstyle::trim(ops[0])) ? family_(ops[0]) : "";
         move(8);
         if (state.depth) state.slots[*state.depth] = state.saved.contains(reg) && state.saved[reg] == Saved::Kept ? reg : "";
         return;
@@ -125,7 +127,7 @@ _hot static void step_(StackState& state, const std::string& m, const std::vecto
     }
 
     // rsp: sub / add / and / lea / mov rsp, rbp
-    if (destination == "rsp" && lower_(xstyle::trim(ops[0])) == "rsp") {
+    if (destination == "rsp" && xstyle::lower(xstyle::trim(ops[0])) == "rsp") {
         long value = 0;
         if ((m == "sub" || m == "add") && ops.size() == 2 && evaluate_(ops[1], constants, value)) return move(m == "sub" ? value : -value);
         if (m == "and" && ops.size() == 2) {
@@ -134,10 +136,10 @@ _hot static void step_(StackState& state, const std::string& m, const std::vecto
             state.misalign = aligned ? std::optional<long>(0) : std::nullopt;
             return;
         }
-        if (m == "mov" && ops.size() == 2 && lower_(xstyle::trim(ops[1])) == "rbp") {
+        if (m == "mov" && ops.size() == 2 && xstyle::lower(xstyle::trim(ops[1])) == "rbp") {
             state.depth = state.frameDepth;
             state.misalign = state.frameMisalign;
-            if (state.depth) std::erase_if(state.slots, [&state](const std::pair<const long, std::string>& slot) {return slot.first > *state.depth;});
+            state.prune();
             return;
         }
         static const std::regex address(R"(^(?:qword\s+)?\[\s*(rsp|rbp)\s*(?:([+-])(.*))?\]$)", std::regex::icase);
@@ -145,10 +147,10 @@ _hot static void step_(StackState& state, const std::string& m, const std::vecto
         const std::string source = ops.size() == 2 ? xstyle::trim(ops[1]) : "";
         if (m == "lea" && std::regex_match(source, match, address) && (!match[2].matched || evaluate_(match[3].str(), constants, value))) {
             const long offset = match[2].matched ? (match[2].str() == "-" ? -value : value) : 0; // rsp = base + offset
-            if (lower_(match[1].str()) == "rsp") return move(-offset);
+            if (xstyle::lower(match[1].str()) == "rsp") return move(-offset);
             state.depth = state.frameDepth ? std::optional<long>(*state.frameDepth - offset) : std::nullopt;
             state.misalign = state.frameMisalign ? std::optional<long>(((*state.frameMisalign + offset) % 16 + 16) % 16) : std::nullopt;
-            if (state.depth) std::erase_if(state.slots, [&state](const std::pair<const long, std::string>& slot) {return slot.first > *state.depth;});
+            state.prune();
             return;
         }
         if (writes_(m)) lost();
@@ -252,8 +254,8 @@ _hot std::set<std::size_t> stack_(const xstyle::SourceFile& file, const std::vec
         macros[name] = std::move(body);
     for (const AsmLine& line: lines)
         if (line.kind == Kind::Directive && (line.word == "global" || line.word == "extern"))
-            for (const std::string& symbol: xstyle::split(line.argument, ','))
-                (line.word == "global" ? globals : externs).insert(xstyle::trim(symbol.substr(0, symbol.find(':'))));
+            for (const std::string& name: symbols_(line.argument))
+                (line.word == "global" ? globals : externs).insert(name);
     for (const AsmLine& line: lines)
         if (line.kind == Kind::Data && line.word == "equ" && globals.contains(line.label) && line.argument.find('.', 1) != std::string::npos) exported[line.argument] = line.label;
     std::unordered_set<std::string> functionNames;

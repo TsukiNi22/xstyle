@@ -66,9 +66,9 @@ _hot void header_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         }
         if (!found) continue;
         if (match[1].str() != name) {
-            const std::size_t column = static_cast<std::size_t>(match.position(1));
+            const std::size_t column = xstyle::start_of(match, 1);
             issues.add(file, at, column, "ASM-HEADER-FILE", "File name " + match[1].str() + " of the header in " + name, "",
-                xstyle::check::replace_line(at, lines[at].substr(0, column) + name + lines[at].substr(column + static_cast<std::size_t>(match.length(1)))));
+                xstyle::check::replace_line(at, lines[at].substr(0, column) + name + lines[at].substr(column + xstyle::length_of(match, 1))));
         }
         if (xstyle::trim(lines[first]).starts_with(";") || xstyle::trim(lines[first]).starts_with("#")) return;
         break;
@@ -102,10 +102,8 @@ _hot void sections_(const xstyle::SourceFile& file, const std::vector<AsmLine>& 
             continue;
         }
         if (line.kind != Kind::Directive || (line.word != "global" && line.word != "extern")) continue;
-        for (const std::string& symbol: xstyle::split(line.argument, ',')) {
-            const std::string name = xstyle::trim(symbol.substr(0, symbol.find(':')));
+        for (const std::string& name: symbols_(line.argument))
             if (!name.empty()) (line.word == "extern" ? externs : globals)[name] = i;
-        }
     }
     for (const auto &[name, line]: globals)
         if (!labels.contains(name))
@@ -278,7 +276,7 @@ _hot void case_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
         if (line.kind == Kind::Code && !line.mnemonic.empty() && code.compare(line.mnemonicColumn, line.mnemonic.size(), line.mnemonic) != 0)
             words.push_back({line.mnemonicColumn, line.mnemonic.size()});
         if ((line.kind == Kind::Section || line.kind == Kind::Directive || line.kind == Kind::Data) && !line.word.empty()) {
-            const std::size_t at = lower_(code).find(line.word);
+            const std::size_t at = xstyle::lower(code).find(line.word);
             if (at != std::string::npos && code.compare(at, line.word.size(), line.word) != 0) words.push_back({at, line.word.size()});
         }
         if (line.kind == Kind::Code && !line.mnemonic.empty()) {
@@ -286,8 +284,8 @@ _hot void case_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
             const std::string operands = code.substr(std::min(from, code.size()));
             for (std::sregex_iterator it(operands.begin(), operands.end(), identifier); it != std::sregex_iterator(); ++it) {
                 const std::string name = (*it)[0].str();
-                if (name == lower_(name) || (!register_name_(name) && !sizes.contains(lower_(name)))) continue;
-                words.push_back({from + static_cast<std::size_t>(it->position(0)), name.size()});
+                if (name == xstyle::lower(name) || (!register_name_(name) && !sizes.contains(xstyle::lower(name)))) continue;
+                words.push_back({from + xstyle::start_of(*it), name.size()});
             }
         }
         if (words.empty()) continue;

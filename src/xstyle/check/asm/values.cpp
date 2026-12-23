@@ -26,7 +26,7 @@ namespace xstyle::check::nasm { // namespace start
 
 _hot bool number_(const std::string& text, long& value) // 12, 0x1F, 1Fh, 0b101, 101b, 0o17, 17q (never throws)
 {
-    std::string t = lower_(xstyle::trim(text));
+    std::string t = xstyle::lower(xstyle::trim(text));
     t.erase(std::remove(t.begin(), t.end(), '_'), t.end());
     if (t.empty() || !std::isdigit(static_cast<unsigned char>(t[0]))) return false;
     int base = 10;
@@ -148,7 +148,7 @@ _hot Macros macros_(const std::vector<AsmLine>& lines) // %macro name ... %endma
     Macros macros;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         if (lines[i].kind != Kind::Preprocessor || (lines[i].word != "%macro" && lines[i].word != "%imacro")) continue;
-        const std::string name = lower_(lines[i].argument.substr(0, lines[i].argument.find_first_of(" \t")));
+        const std::string name = xstyle::lower(lines[i].argument.substr(0, lines[i].argument.find_first_of(" \t")));
         std::vector<AsmLine>& body = macros[name];
         body.clear(); // defined again: the last one
         for (std::size_t k = i + 1; k < lines.size() && !(lines[k].kind == Kind::Preprocessor && lines[k].word == "%endmacro"); ++k)

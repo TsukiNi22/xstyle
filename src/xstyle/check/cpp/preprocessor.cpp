@@ -35,8 +35,8 @@ _hot void header_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         if (!std::regex_search(lines[i], match, fileTag)) continue;
         hasFile = true;
         if (match[1].str() != name)
-            issues.add(file, i, static_cast<std::size_t>(match.position(1)), "CPP-HEADER-FILE", "@file " + match[1].str() + " in " + name, "",
-                xstyle::check::replace_line(i, lines[i].substr(0, static_cast<std::size_t>(match.position(1))) + name + lines[i].substr(static_cast<std::size_t>(match.position(1) + match.length(1)))));
+            issues.add(file, i, xstyle::start_of(match, 1), "CPP-HEADER-FILE", "@file " + match[1].str() + " in " + name, "",
+                xstyle::check::replace_line(i, lines[i].substr(0, xstyle::start_of(match, 1)) + name + lines[i].substr(xstyle::end_of(match, 1))));
         break;
     }
     if (xstyle::trim(lines[first]).starts_with("/*") && hasFile) return;
@@ -100,7 +100,7 @@ _hot void guard_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         std::vector<std::string> fixed(lines.begin() + static_cast<std::ptrdiff_t>(directives[0]), lines.end());
         for (const std::size_t line: {directives[0], directives[1], last}) // only the guard lines, never the code
             if (line != last || closes) fixed[line - directives[0]] = std::regex_replace(fixed[line - directives[0]], word, expected);
-        issues.add(file, directives[0], static_cast<std::size_t>(match.position(1)), "CPP-GUARD-NAME", "Guard " + current + " instead of " + expected, "rename " + current + " -> " + expected,
+        issues.add(file, directives[0], xstyle::start_of(match, 1), "CPP-GUARD-NAME", "Guard " + current + " instead of " + expected, "rename " + current + " -> " + expected,
             xstyle::check::replace_lines(directives[0], lines.size() - directives[0], fixed));
     }
     if (closes && file.getComments()[last].find(current) == std::string::npos && file.getComments()[last].find(expected) == std::string::npos) {

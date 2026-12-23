@@ -87,7 +87,7 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
         // f() -> f(void) for declarations / definitions (constructors, destructors, operators and calls excepted)
         if (!info[i].inFunction && info[i].parenDepth == 0 && std::regex_search(line, emptyParens) && std::regex_search(line, match, emptyParams)) {
             // Name: the qualified identifier right before the parentheses
-            const std::size_t open = static_cast<std::size_t>(match.position(0));
+            const std::size_t open = xstyle::start_of(match);
             std::size_t start = open;
             while (start > 0 && xstyle::is_space(line[start - 1])) --start;
             const std::size_t nameEnd = start;
@@ -96,7 +96,8 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
             const std::string name = line.substr(start, nameEnd - start);
             const std::size_t scope = name.rfind("::");
             const std::string last = scope == std::string::npos ? name : name.substr(scope + 2);
-            const std::string owner = scope == std::string::npos ? "" : name.substr(0, scope).substr(name.substr(0, scope).rfind(':') == std::string::npos ? 0 : name.substr(0, scope).rfind(':') + 1);
+            const std::string outer = scope == std::string::npos ? "" : name.substr(0, scope);
+            const std::string owner = outer.substr(outer.rfind(':') + 1); // npos + 1 = 0: no :: left
             const bool typeLike = !prefix.empty() && (xstyle::is_word(prefix.back()) || prefix.back() == '>' || prefix.back() == '*' || prefix.back() == '&')
                 && !prefix.ends_with("->") && !prefix.ends_with(".") && prefix.find('{') == std::string::npos
                 && prefix.find('=') == std::string::npos && prefix.find('(') == std::string::npos && !prefix.ends_with("return") && !prefix.ends_with("new")
@@ -127,15 +128,15 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
             const std::string segment = std::string(segments[s].first, ' ') + line.substr(segments[s].first, segments[s].second - segments[s].first);
             if (segment.find('_') == std::string::npos) continue;
             for (std::sregex_iterator it(segment.begin(), segment.end(), member); it != std::sregex_iterator(); ++it) {
-                const std::size_t pos = static_cast<std::size_t>(it->position(2));
-                std::size_t next = pos + static_cast<std::size_t>(it->length(2));
+                const std::size_t pos = xstyle::start_of(*it, 2);
+                std::size_t next = pos + xstyle::length_of(*it, 2);
                 while (next < line.size() && xstyle::is_space(line[next])) ++next;
                 if ((next < line.size() && line[next] == '(') || project.attributeMacros.contains((*it)[2].str())) continue; // attribute macro
                 positions.insert(pos);
             }
             if (!members[s]) continue;
             for (std::sregex_iterator it(segment.begin(), segment.end(), privateCall); it != std::sregex_iterator(); ++it)
-                if (!freeFunctions.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str())) positions.insert(static_cast<std::size_t>(it->position(2)));
+                if (!freeFunctions.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str())) positions.insert(xstyle::start_of(*it, 2));
         }
         std::string fixed = lines[i];
         for (std::set<std::size_t>::const_reverse_iterator it = positions.rbegin(); it != positions.rend(); ++it)
@@ -159,11 +160,11 @@ _hot void casts_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         const std::string& line = code[i];
         if (line.find(')') == std::string::npos) continue;
         for (std::sregex_iterator it(line.begin(), line.end(), cast); it != std::sregex_iterator(); ++it) {
-            const std::size_t open = static_cast<std::size_t>(it->position(0));
+            const std::size_t open = xstyle::start_of(*it);
             if (open > 0 && (xstyle::is_word(line[open - 1]) || line[open - 1] == '>' || line[open - 1] == ']' || line[open - 1] == ')')) continue;
             if (operators.contains(previous_word_(line, open))) continue;
             std::string type = std::regex_replace((*it)[1].str(), pointerSpace, "*");
-            const std::size_t close = open + static_cast<std::size_t>(it->length(0));
+            const std::size_t close = open + xstyle::length_of(*it);
 
             // Operand: identifier chain with calls / subscripts, or a parenthesized expression
             std::size_t start = close;
@@ -238,10 +239,10 @@ _hot void returns_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& pr
         std::string statement;
         for (std::size_t k = i; k < code.size() && k < i + 12; ++k)
             statement += code[k] + " ";
-        const std::size_t open = statement.find('(', static_cast<std::size_t>(match.position(3)));
+        const std::size_t open = statement.find('(', xstyle::start_of(match, 3));
         const std::size_t close = matching_(statement, open);
         if (close == std::string::npos || xstyle::trim(statement.substr(close + 1)).rfind(';', 0) != 0) continue;
-        issues.add(file, i, static_cast<std::size_t>(match.position(3)), "CPP-UNCHECKED-RETURN", "Result of " + name + "() ignored",
+        issues.add(file, i, xstyle::start_of(match, 3), "CPP-UNCHECKED-RETURN", "Result of " + name + "() ignored",
             "use it (check the error), or write (void)" + name + "(...); to ignore it on purpose");
     }
 }

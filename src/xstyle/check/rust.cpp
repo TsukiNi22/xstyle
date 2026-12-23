@@ -63,14 +63,14 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
 
         // Errors: no unwrap / panic in the code that can fail (tests excepted)
         if (!test && line.find("unwrap") != std::string::npos && std::regex_search(line, match, unwrap))
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNWRAP", ".unwrap() can panic",
+            issues.add(file, i, xstyle::start_of(match), "RS-UNWRAP", ".unwrap() can panic",
                 "propagate with ? and a context (.map_err(|e| format!(\"...: {e}\"))?, anyhow .context(\"...\")?) or handle the error");
         if (line.find('!') != std::string::npos || line.find("exit") != std::string::npos) {
             if (std::regex_search(line, match, panic)) {
                 const std::string macro = match[1].str();
                 const bool unfinished = macro == "todo" || macro == "unimplemented";
                 if (unfinished || (!binary && !test))
-                    issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-PANIC",
+                    issues.add(file, i, xstyle::start_of(match), "RS-PANIC",
                         unfinished ? macro + "! left in the code" : (macro.empty() ? "process::exit" : macro + "!") + std::string(" in library code"),
                         unfinished ? "implement it, or return an error (Err(...)) describing the limitation" : "return a Result with an error message, the binary decides how to exit");
             }
@@ -80,7 +80,7 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
         if (line.find("::*") != std::string::npos && std::regex_search(line, match, glob)) {
             const std::string path = match[1].str();
             if (path != "super" && !path.ends_with("prelude"))
-                issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-GLOB-IMPORT", "Glob import of " + path,
+                issues.add(file, i, xstyle::start_of(match), "RS-GLOB-IMPORT", "Glob import of " + path,
                     "use " + path + "::{Name, Other};");
         }
 
@@ -90,7 +90,7 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
         };
         for (const auto &[pattern, expected, kind]: namings) {
             if (!std::regex_search(line, match, *pattern) || std::regex_match(match[1].str(), *expected)) continue;
-            issues.add(file, i, static_cast<std::size_t>(match.position(1)), "RS-NAMING", kind + " " + match[1].str() + " not in "
+            issues.add(file, i, xstyle::start_of(match, 1), "RS-NAMING", kind + " " + match[1].str() + " not in "
                 + (expected == &snake ? "snake_case" : expected == &pascal ? "PascalCase" : "UPPER_SNAKE"), "rename it (rustfmt / clippy conventions)");
         }
 
@@ -100,13 +100,13 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
             for (std::size_t k = i; k > 0 && k + 3 > i && !justified; --k)
                 justified = comments[k - 1].find("SAFETY") != std::string::npos;
             if (!justified)
-                issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-UNSAFE", "unsafe block without // SAFETY: comment",
+                issues.add(file, i, xstyle::start_of(match), "RS-UNSAFE", "unsafe block without // SAFETY: comment",
                     "// SAFETY: why the invariants hold (on the line above)");
         }
 
         // Errors on stderr (the message is read on the real line, the code is masked)
         if (line.find("println!") != std::string::npos && std::regex_search(line, match, println)) {
-            const std::size_t pos = static_cast<std::size_t>(match.position(0));
+            const std::size_t pos = xstyle::start_of(match);
             if (std::regex_search(lines[i].substr(pos), errorText)) {
                 std::string fixed = lines[i];
                 fixed.replace(pos, 8, "eprintln!");
@@ -116,6 +116,6 @@ _hot void xstyle::check::rust(const xstyle::SourceFile& file, xstyle::check::Iss
 
         // Debug leftovers
         if (line.find("dbg!") != std::string::npos && std::regex_search(line, match, dbg))
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "RS-DBG", "dbg! left in the code", "remove it (or a log / eprintln! kept on purpose)");
+            issues.add(file, i, xstyle::start_of(match), "RS-DBG", "dbg! left in the code", "remove it (or a log / eprintln! kept on purpose)");
     }
 }

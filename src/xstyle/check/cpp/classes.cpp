@@ -97,9 +97,9 @@ _hot void classes_(const xstyle::SourceFile& file, xstyle::check::Issues& issues
             const std::string head = code[brace.openLine].substr(0, brace.openColumn);
             std::smatch match;
             if (head.find('?') == std::string::npos && std::regex_search(head, match, spaced)) {
-                const std::size_t at = static_cast<std::size_t>(match.position(0));
+                const std::size_t at = xstyle::start_of(match);
                 issues.add(file, brace.openLine, at, "CPP-INIT-COLON", "Init list colon not glued to the )", "Name(...): _a{a}",
-                    xstyle::check::replace_line(brace.openLine, line.substr(0, at) + "): " + line.substr(at + static_cast<std::size_t>(match.length(0)))));
+                    xstyle::check::replace_line(brace.openLine, line.substr(0, at) + "): " + line.substr(at + xstyle::length_of(match))));
             }
         }
 

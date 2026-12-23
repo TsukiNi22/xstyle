@@ -25,6 +25,9 @@ File Description:
 namespace xstyle::check::nasm { // namespace start
 
 /* checks: data alignment */
+// Preprocessor words that place no byte
+static const std::unordered_set<std::string> NEUTRAL = {"%define", "%xdefine", "%assign", "%undef", "%macro", "%imacro", "%endmacro"};
+
 _hot static long section_align_(const std::string& name) // alignment NASM (elf64) gives a section from its name alone (exact names only)
 {
     static const std::unordered_map<std::string, long> aligns = {{".text", 16}, {".data", 4}, {".rodata", 4}, {".bss", 4}, {".tdata", 4}, {".tbss", 4},
@@ -69,7 +72,7 @@ _hot static bool data_size_(const std::string& word, const std::string& argument
 
     if (word == "times") {
         if (!std::regex_match(argument, match, times) || !evaluate_(match[1].str(), constants, count) || count < 0) return false;
-        if (!data_size_(lower_(match[2].str()), xstyle::trim(match[3].str()), constants, size, need, item)) return false;
+        if (!data_size_(xstyle::lower(match[2].str()), xstyle::trim(match[3].str()), constants, size, need, item)) return false;
         size *= count;
         return true;
     }
@@ -138,7 +141,6 @@ _hot static std::unordered_map<std::string, std::string> data_owners_(const xsty
     const std::unordered_map<std::string, long>& aligns, xstyle::check::Issues& issues) // the order of each section that needs no padding (label list, empty if none), the :data sizes checked
 {
     static const std::regex sized(R"(^\s*([A-Za-z_.?$@][\w.?$@#~]*)\s*:\s*(?:data|object)\s+(.+?)\s*$)", std::regex::icase);
-    static const std::unordered_set<std::string> neutral = {"%define", "%xdefine", "%assign", "%undef", "%macro", "%imacro", "%endmacro"};
     std::unordered_map<std::string, std::pair<std::size_t, long>> declared; // global name:data N -> its line, N
     std::unordered_map<std::string, std::vector<DataOwner>> owners;
     std::unordered_map<std::string, bool> reorderable;
@@ -176,7 +178,7 @@ _hot static std::unordered_map<std::string, std::string> data_owners_(const xsty
         }
         if (skipping) continue;
         if (line.kind == Kind::Preprocessor) {
-            if (!neutral.contains(line.word)) {
+            if (!NEUTRAL.contains(line.word)) {
                 owner = nullptr;
                 clean = false;
             }
@@ -262,7 +264,7 @@ _hot static void data_values_(const xstyle::SourceFile& file, const std::size_t 
 
     if (word == "times") {
         if (!std::regex_match(line.argument, match, times)) return;
-        word = lower_(match[2].str());
+        word = xstyle::lower(match[2].str());
         argument = xstyle::trim(match[3].str());
     }
     if (!units.contains(word)) return;
@@ -282,7 +284,6 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
     // Where each data item starts in its section: an item not aligned on its size (dq: 8) reported, the alignment of the section included (NASM: .data / .bss 4)
     // A small item (2 to 8 bytes) must stay in one 8 bytes block (resb 7 then resb 2: its 2 bytes on two qwords)
     static const std::regex attribute(R"(\balign\s*=\s*(\S+))", std::regex::icase);
-    static const std::unordered_set<std::string> neutral = {"%define", "%xdefine", "%assign", "%undef", "%macro", "%imacro", "%endmacro"};
     struct Place {
         std::optional<long> offset; // bytes from a point aligned on base, none when not known
         long base = 1;
@@ -341,7 +342,7 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
         }
         if (skipping) continue;
         if (line.kind == Kind::Preprocessor) {
-            if (!neutral.contains(line.word)) place.offset.reset();
+            if (!NEUTRAL.contains(line.word)) place.offset.reset();
             continue;
         }
         if (line.kind == Kind::Code) {
@@ -358,14 +359,19 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
         const std::size_t column = line.label.empty() ? indent.size() : line.labelColumn;
         const std::string order = orders.contains(current) ? orders.at(current) : "";
         data_values_(file, i, line, column, issues, constants);
+        const std::string name = item + (line.label.empty() ? "" : " " + line.label);
+        const std::string keyword = item.starts_with("res") ? "alignb " : "align ";
+        const std::function<xstyle::Fix(const std::string&)> before = [i, &indent](const std::string& directive) {
+            xstyle::Fix fix = xstyle::check::replace_lines(i, 0, {indent + directive});
+            fix.unsafe = true; // the items after it move: an access by label + offset changes
+            return fix;
+        };
         bool reported = false;
         if (place.offset && need > 1 && !item.empty()) {
             const long offset = *place.offset;
             const long bit = offset == 0 ? need : offset & -offset;
-            const std::string name = item + (line.label.empty() ? "" : " " + line.label);
-            const std::string directive = (item.starts_with("res") ? "alignb " : "align ") + std::to_string(need);
-            xstyle::Fix fix = xstyle::check::replace_lines(i, 0, {indent + directive});
-            fix.unsafe = true; // the items after it move: an access by label + offset changes
+            const std::string directive = keyword + std::to_string(need);
+            const xstyle::Fix fix = before(directive);
             reported = true;
             if (bit < need) {
                 issues.add(file, i, column, "ASM-DATA-ALIGN", name + " at offset " + std::to_string(offset) + " of " + current + ": aligned on " +
@@ -389,10 +395,8 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
             const long block = block_need_(line, size);
             const long worst = place.base >= 8 ? offset % 8 : offset % place.base + 8 - place.base; // the farthest it can start in its block, the section placed anywhere it may be
             if (worst + size > 8) {
-                const std::string name = item + (line.label.empty() ? "" : " " + line.label);
-                const std::string directive = (item.starts_with("res") ? "alignb " : "align ") + std::to_string(block);
-                xstyle::Fix fix = xstyle::check::replace_lines(i, 0, {indent + directive});
-                fix.unsafe = true;
+                const std::string directive = keyword + std::to_string(block);
+                const xstyle::Fix fix = before(directive);
                 if (place.base >= 8 || offset % 8 + size > 8) {
                     issues.add(file, i, column, "ASM-DATA-STRADDLE", name + " (" + std::to_string(size) + " bytes) at offset " + std::to_string(offset) +
                         " of " + current + " crosses an 8 bytes boundary (bytes " + std::to_string(offset % 8) + " to " + std::to_string(offset % 8 + size - 1) + " of its block)",

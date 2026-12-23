@@ -63,7 +63,7 @@ _hot void braces_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         if ((code[i].find("else") == std::string::npos && code[i].find("catch") == std::string::npos) || !std::regex_search(code[i], match, elseStart)) continue;
         const std::size_t previous = previous_code_(file, i);
         if (previous == NO_INDEX || xstyle::trim(code[previous]) != "}" || !xstyle::is_blank(comments[previous])) continue;
-        issues.add(file, i, static_cast<std::size_t>(match.position(1)), "CPP-ELSE-LINE", match[1].str() + " not on the closing brace line", "",
+        issues.add(file, i, xstyle::start_of(match, 1), "CPP-ELSE-LINE", match[1].str() + " not on the closing brace line", "",
             xstyle::check::replace_lines(previous, i - previous + 1, {rstrip_(lines[previous]) + " " + xstyle::trim(lines[i])}));
     }
 }
@@ -97,10 +97,10 @@ _hot void spacing_(const xstyle::SourceFile& file, xstyle::check::Issues& issues
             std::string fixed = lines[i];
             std::vector<std::size_t> positions;
             for (std::sregex_iterator it(line.begin(), line.end(), keyword); it != std::sregex_iterator(); ++it)
-                positions.push_back(static_cast<std::size_t>(it->position(1) + it->length(1)));
+                positions.push_back(xstyle::end_of(*it, 1));
             for (std::size_t p = positions.size(); p > 0; --p)
                 fixed.insert(positions[p - 1], " ");
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), "CPP-KEYWORD-SPACE", "No space after " + match[1].str(), "",
+            issues.add(file, i, xstyle::start_of(match), "CPP-KEYWORD-SPACE", "No space after " + match[1].str(), "",
                 xstyle::check::replace_line(i, fixed));
         }
 
@@ -138,9 +138,9 @@ _hot void spacing_(const xstyle::SourceFile& file, xstyle::check::Issues& issues
 
         // class A : public B -> class A: public B
         if (cpp && line.find(':') != std::string::npos && std::regex_search(line, match, inheritance)) {
-            const std::size_t start = static_cast<std::size_t>(match.position(1));
+            const std::size_t start = xstyle::start_of(match, 1);
             issues.add(file, i, start, "CPP-COLON-SPACE", "Space before the ':' of the base", "",
-                xstyle::check::replace_line(i, lines[i].substr(0, start) + lines[i].substr(start + static_cast<std::size_t>(match.length(1)))));
+                xstyle::check::replace_line(i, lines[i].substr(0, start) + lines[i].substr(start + xstyle::length_of(match, 1))));
         }
 
         // Type &name -> Type& name (declarations only): every & / * after a space and glued to an identifier

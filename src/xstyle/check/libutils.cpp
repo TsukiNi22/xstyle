@@ -119,7 +119,8 @@ _hot static void includes_(const xstyle::SourceFile& file, const xstyle::Project
     std::vector<std::string> missing;
     for (const std::string& section: used)
         if (!covered_(section, defined)) missing.push_back(section);
-    std::stable_sort(missing.begin(), missing.end(), [](const std::string& a, const std::string& b) {return (a == "_Exception") > (b == "_Exception") || ((a == "_Exception") == (b == "_Exception") && (a == "_Attribute") > (b == "_Attribute"));});
+    for (const std::string_view first: {"_Attribute", "_Exception"}) // _Exception, _Attribute, then the others
+        std::stable_partition(missing.begin(), missing.end(), [&](const std::string& section) {return section == first;});
     std::vector<std::string> fixed;
     for (const std::string& section: missing)
         fixed.push_back(xstyle::indentation(lines[root]) + "#define " + section);
@@ -163,12 +164,12 @@ _hot static void names_(const xstyle::SourceFile& file, const xstyle::ProjectInf
         std::vector<Replacement> replacements;
         for (std::sregex_iterator it(line.begin(), line.end(), simple); it != std::sregex_iterator(); ++it) {
             const std::string macro = macros.at((*it)[1].str());
-            if (project.attributeMacros.contains(macro)) replacements.push_back({static_cast<std::size_t>(it->position(0)), static_cast<std::size_t>(it->length(0)), macro});
+            if (project.attributeMacros.contains(macro)) replacements.push_back({xstyle::start_of(*it), xstyle::length_of(*it), macro});
         }
         for (std::sregex_iterator it(line.begin(), line.end(), withArguments); it != std::sregex_iterator(); ++it) {
             const std::string macro = macros.at((*it)[1].str());
-            const std::string arguments = lines[i].substr(static_cast<std::size_t>(it->position(2)), static_cast<std::size_t>(it->length(2)));
-            if (project.attributeMacros.contains(macro)) replacements.push_back({static_cast<std::size_t>(it->position(0)), static_cast<std::size_t>(it->length(0)), macro + arguments});
+            const std::string arguments = lines[i].substr(xstyle::start_of(*it, 2), xstyle::length_of(*it, 2));
+            if (project.attributeMacros.contains(macro)) replacements.push_back({xstyle::start_of(*it), xstyle::length_of(*it), macro + arguments});
         }
         for (std::sregex_iterator it(line.begin(), line.end(), alignas_); it != std::sregex_iterator(); ++it)
             if (project.attributeMacros.contains("_alignas")) replacements.push_back({static_cast<std::size_t>(it->position(0) + it->length(1)), 7, "_alignas"});
@@ -251,9 +252,9 @@ _hot static void reinvent_(const xstyle::SourceFile& file, xstyle::check::Issues
             if (std::none_of(pattern.keys.begin(), pattern.keys.end(), [&](const std::string& key) {return text.find(key) != std::string::npos;})) continue;
             if (!std::regex_search(pattern.raw ? lines[i] : code[i], match, pattern.regex)) continue;
             // The raw patterns must be inside a string, not in a comment
-            if (pattern.raw && !xstyle::is_blank(file.getComments()[i].substr(static_cast<std::size_t>(match.position(0)), 1))) continue;
+            if (pattern.raw && !xstyle::is_blank(file.getComments()[i].substr(xstyle::start_of(match), 1))) continue;
             reported.insert(pattern.code);
-            issues.add(file, i, static_cast<std::size_t>(match.position(0)), pattern.code, pattern.message, pattern.suggestion);
+            issues.add(file, i, xstyle::start_of(match), pattern.code, pattern.message, pattern.suggestion);
         }
     }
 }

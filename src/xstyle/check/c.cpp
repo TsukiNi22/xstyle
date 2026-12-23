@@ -106,14 +106,14 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         }
         // typedef struct x_s {...} x_t;
         if (brace.header.starts_with("typedef") && brace.closeLine != NO_INDEX && std::regex_search(code[brace.closeLine], match, closing))
-            typedef_(brace.closeLine, static_cast<std::size_t>(match.position(1)), match[1].str());
+            typedef_(brace.closeLine, xstyle::start_of(match, 1), match[1].str());
 
         // enum values in UPPER_SNAKE
         if (brace.kind != xstyle::Scope::Enum || brace.closeLine == NO_INDEX) continue;
         for (std::size_t i = brace.openLine + 1; i < brace.closeLine; ++i) {
             if (info[i].preprocessor || !std::regex_match(code[i], match, enumValue)) continue;
             if (!xstyle::is_constant_name(match[1].str()))
-                issues.add(file, i, static_cast<std::size_t>(match.position(1)), "C-TYPE-NAME", "Enum value " + match[1].str() + " not in UPPER_SNAKE",
+                issues.add(file, i, xstyle::start_of(match, 1), "C-TYPE-NAME", "Enum value " + match[1].str() + " not in UPPER_SNAKE",
                     "rename it in UPPER_SNAKE");
         }
     }
@@ -124,7 +124,7 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         if (info[i].preprocessor || code[i].find("typedef") == std::string::npos || code[i].find('{') != std::string::npos) continue;
         if (!std::regex_search(code[i], match, typedefSimple)) continue;
         const int group = match[1].matched ? 1 : 2;
-        typedef_(i, static_cast<std::size_t>(match.position(group)), match[group].str());
+        typedef_(i, xstyle::start_of(match, group), match[group].str());
     }
 }
 
@@ -166,13 +166,13 @@ _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         if (scope == xstyle::Scope::Struct || scope == xstyle::Scope::Enum || scope == xstyle::Scope::Init) continue;
         if (!info[i].inFunction && code[i].find('(') != std::string::npos) {
             static const std::regex prototype(R"(^\s*(?:(?:static|extern|inline|const|unsigned|signed|struct|union|enum|long|short)\s+)*\w+[\s*]+(\w+)\s*\([^;{]*\)\s*;)");
-            if (std::regex_search(code[i], match, prototype)) report(i, static_cast<std::size_t>(match.position(1)), "Function", match[1].str());
+            if (std::regex_search(code[i], match, prototype)) report(i, xstyle::start_of(match, 1), "Function", match[1].str());
             continue;
         }
         if (!std::regex_search(code[i], match, declaration) || keyword_(match[1].str()) || keyword_(match[2].str())) continue;
         const std::string name = match[2].str();
         if (!info[i].inFunction && code[i].find("const") != std::string::npos && xstyle::is_constant_name(name)) continue; // global constant
-        report(i, static_cast<std::size_t>(match.position(2)), info[i].inFunction ? "Variable" : "Global", name);
+        report(i, xstyle::start_of(match, 2), info[i].inFunction ? "Variable" : "Global", name);
     }
 }
 

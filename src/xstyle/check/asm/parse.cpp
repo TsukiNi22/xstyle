@@ -22,12 +22,6 @@ File Description:
 namespace xstyle::check::nasm { // namespace start
 
 /* tools */
-_hot std::string lower_(std::string s)
-{
-    std::transform(s.begin(), s.end(), s.begin(), [](const unsigned char c) {return static_cast<char>(std::tolower(c));});
-    return s;
-}
-
 _hot std::string family_(const std::string& operand) // 64-bit register of a general register (eax -> rax), empty if not one
 {
     static const std::unordered_map<std::string, std::string> families = [] {
@@ -47,14 +41,14 @@ _hot std::string family_(const std::string& operand) // 64-bit register of a gen
         }
         return map;
     }();
-    const std::string key = lower_(xstyle::trim(operand));
+    const std::string key = xstyle::lower(xstyle::trim(operand));
     return families.contains(key) ? families.at(key) : "";
 }
 
 _hot bool register_name_(const std::string& word) // any register (general, segment, vector, rip...)
 {
     static const std::regex other(R"(^(?:[xyz]mm[0-9]+|k[0-7]|st[0-7]?|mm[0-7]|[c-gs]s|rip|eip|ip|cr[0-8]|dr[0-7])$)");
-    return !family_(word).empty() || std::regex_match(lower_(word), other);
+    return !family_(word).empty() || std::regex_match(xstyle::lower(word), other);
 }
 
 _hot std::vector<std::string> registers_in_(const std::string& operand) // general registers read through an operand ([rdi + 8] -> rdi)
@@ -94,6 +88,15 @@ _hot std::string target_(const std::string& operand) // label of a jump / call o
 }
 
 /* parse */
+_hot std::vector<std::string> symbols_(const std::string& argument)
+{
+    std::vector<std::string> names = xstyle::split(argument, ',');
+
+    for (std::string& name: names)
+        name = xstyle::trim(name.substr(0, name.find(':')));
+    return names;
+}
+
 _hot std::vector<AsmLine> parse_(const xstyle::SourceFile& file)
 {
     static const std::unordered_set<std::string> directives = {"section", "segment", "global", "extern", "bits", "default", "align", "alignb", "cpu", "org",
@@ -120,7 +123,7 @@ _hot std::vector<AsmLine> parse_(const xstyle::SourceFile& file)
         }
         if (xstyle::trim(text).starts_with("[")) { // [section .text] / [bits 64]
             const std::string inner = xstyle::trim(text).substr(1);
-            line.word = lower_(inner.substr(0, inner.find_first_of(" ]")));
+            line.word = xstyle::lower(inner.substr(0, inner.find_first_of(" ]")));
             line.argument = xstyle::trim(inner.substr(line.word.size(), inner.find(']') == std::string::npos ? std::string::npos : inner.find(']') - line.word.size()));
             line.kind = line.word == "section" || line.word == "segment" ? Kind::Section : Kind::Directive;
             continue;
@@ -130,53 +133,53 @@ _hot std::vector<AsmLine> parse_(const xstyle::SourceFile& file)
         std::size_t position = 0;
         if (std::regex_search(text, match, label)) {
             line.label = match[1].str();
-            line.labelColumn = static_cast<std::size_t>(match.position(1));
-            position = static_cast<std::size_t>(match.position(0) + match.length(0));
+            line.labelColumn = xstyle::start_of(match, 1);
+            position = xstyle::end_of(match);
             line.kind = Kind::Code;
         }
         std::string rest = text.substr(position);
         if (!std::regex_search(rest, match, word)) continue;
         std::string first = match[1].str();
-        std::size_t firstColumn = position + static_cast<std::size_t>(match.position(1));
-        std::string after = rest.substr(static_cast<std::size_t>(match.position(1) + match.length(1)));
+        std::size_t firstColumn = position + xstyle::start_of(match, 1);
+        std::string after = rest.substr(xstyle::end_of(match, 1));
 
         if (first.starts_with("%")) {
             line.kind = Kind::Preprocessor;
-            line.word = lower_(first);
+            line.word = xstyle::lower(first);
             line.argument = xstyle::trim(after);
             continue;
         }
-        if (line.label.empty() && directives.contains(lower_(first))) {
-            line.word = lower_(first);
+        if (line.label.empty() && directives.contains(xstyle::lower(first))) {
+            line.word = xstyle::lower(first);
             line.argument = xstyle::trim(after);
             line.kind = line.word == "section" || line.word == "segment" ? Kind::Section : Kind::Directive;
             continue;
         }
         // name db ... (a data label without its colon)
         std::smatch second;
-        if (line.label.empty() && std::regex_search(after, second, word) && data.contains(lower_(second[1].str()))) {
+        if (line.label.empty() && std::regex_search(after, second, word) && data.contains(xstyle::lower(second[1].str()))) {
             line.label = first;
             line.labelColumn = firstColumn;
             line.kind = Kind::Data;
-            line.word = lower_(second[1].str());
-            line.argument = xstyle::trim(after.substr(static_cast<std::size_t>(second.position(1) + second.length(1))));
+            line.word = xstyle::lower(second[1].str());
+            line.argument = xstyle::trim(after.substr(xstyle::end_of(second, 1)));
             continue;
         }
-        if (data.contains(lower_(first))) {
+        if (data.contains(xstyle::lower(first))) {
             line.kind = Kind::Data;
-            line.word = lower_(first);
+            line.word = xstyle::lower(first);
             line.argument = xstyle::trim(after);
             continue;
         }
 
         // Instruction (rep / lock prefix skipped)
-        if (prefixes.contains(lower_(first)) && std::regex_search(after, second, word)) {
-            firstColumn += static_cast<std::size_t>(match.length(1)) + static_cast<std::size_t>(second.position(1));
+        if (prefixes.contains(xstyle::lower(first)) && std::regex_search(after, second, word)) {
+            firstColumn += xstyle::length_of(match, 1) + xstyle::start_of(second, 1);
             first = second[1].str();
-            after = after.substr(static_cast<std::size_t>(second.position(1) + second.length(1)));
+            after = after.substr(xstyle::end_of(second, 1));
         }
         line.kind = Kind::Code;
-        line.mnemonic = lower_(first);
+        line.mnemonic = xstyle::lower(first);
         line.mnemonicColumn = firstColumn;
         line.operands = xstyle::split_list(after);
     }

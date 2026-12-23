@@ -60,15 +60,15 @@ _hot std::vector<AsmFunction> names_(const xstyle::SourceFile& file, const std::
         if (line.kind == Kind::Code && !line.label.empty()) symbols.insert(line.label);
         if (line.kind == Kind::Data && line.word != "equ" && !line.label.empty()) symbols.insert(line.label);
         if (line.kind == Kind::Directive && line.word == "extern")
-            for (const std::string& symbol: xstyle::split(line.argument, ','))
-                symbols.insert(xstyle::trim(symbol.substr(0, symbol.find(':'))));
+            for (const std::string& name: symbols_(line.argument))
+                symbols.insert(name);
     }
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const AsmLine& line = lines[i];
         if (line.kind == Kind::Section) section = section_name_(line);
         if (line.kind == Kind::Directive && line.word == "global")
-            for (const std::string& symbol: xstyle::split(line.argument, ','))
-                globals.insert(xstyle::trim(symbol.substr(0, symbol.find(':'))));
+            for (const std::string& name: symbols_(line.argument))
+                globals.insert(name);
 
         // Names (a leading / trailing _ always allowed): equ in UPPER_SNAKE, %define / %xdefine / %assign / %macro in snake_case or UPPER_SNAKE,
         // an alias of a label (exit equ _start.exit) named like a label

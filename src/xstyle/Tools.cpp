@@ -109,6 +109,18 @@ _cold std::string xstyle::pad(const std::string& s, const std::size_t width, con
     return right ? std::string(width - s.size(), ' ') + s : s + std::string(width - s.size(), ' ');
 }
 
+_hot void xstyle::trim_common(std::vector<std::string>& before, std::vector<std::string>& after)
+{
+    while (!before.empty() && !after.empty() && before.front() == after.front()) {
+        before.erase(before.begin());
+        after.erase(after.begin());
+    }
+    while (!before.empty() && !after.empty() && before.back() == after.back()) {
+        before.pop_back();
+        after.pop_back();
+    }
+}
+
 _hot bool xstyle::glob_match(std::string_view pattern, std::string_view text)
 {
     // Iterative matching with backtracking on the last '*'
