@@ -40,7 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libx
-          dnf install -y libx-op
+          dnf install -y libx-op libx-db libx-as
+          dnf upgrade -y '*libutils*' # libx links with the libutils it was built with (>= 5.3.0)
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -144,7 +145,8 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libx
-          dnf install -y mingw64-libx-op
+          dnf install -y mingw64-libx-op mingw64-libx-db
+          dnf upgrade -y '*libutils*' # libx links with the libutils it was built with (>= 5.3.0)
 
       - name: Cache ccache
         uses: actions/cache@v5

@@ -49,7 +49,7 @@ L'installateur veut un dossier à lui, et la désinstallation ne retire que ce q
 
 ## Compiler depuis les sources {#sources}
 
-Il faut `clang++` (C++20), `cmake >= 3.20`, libutils `5.x` (`>= 5.0.0`) et [libx](https://github.com/TsukiNi22/libx) `>= 0.7.0` (liée dans le binaire).
+Il faut `clang++` (C++20), `cmake >= 3.20`, libutils `5.x` (`>= 5.0.0`) et [libx](https://github.com/TsukiNi22/libx) `>= 0.7.0` (liée dans le binaire, demande libutils `>= 5.3.0`).
 
 ```bash "Terminal"
 git clone https://github.com/TsukiNi22/xstyle.git && cd xstyle

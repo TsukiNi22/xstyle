@@ -40,9 +40,12 @@ on the `gh-pages` branch, also listed in [my-universe](https://tsukini22.github.
 | ---- | ------- | -------------- | --------------------- | --------------- |
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
-| `libx` | `>= 0.7.0` | `libx-op` | from sources | `libx-op` |
+| `libx` | `>= 0.7.0` | `libx-op` (`libx-db`, `libx-as`: Debug, Asan) | from sources | `libx-op` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
+
+> [!IMPORTANT]
+> Building from sources: `libx` 0.7.0 links only with `libutils >= 5.3.0` (today in the `-pre` packages).
 
 > [!NOTE]
 > The libutils checks read the installed headers: `/usr/include`, `/usr/local/include`, `~/.local/include`, `CPATH`, else

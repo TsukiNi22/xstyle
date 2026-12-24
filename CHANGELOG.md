@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## v1.7.5 - 2026-12-24
 ### Changed
-- `git` is run through [libx](https://github.com/TsukiNi22/libx): building from sources needs `libx` >= 0.7.0 (linked statically, the binary packages gain no dependency)
+- `git` is run through [libx](https://github.com/TsukiNi22/libx): building from sources needs `libx` >= 0.7.0 and `libutils` >= 5.3.0 (linked statically, the binary packages gain no dependency)
 ### Fixed
 - `--fix` of the include order moved `windows.h` / `winsock2.h` below the personal libs or the other Windows headers, which broke the Windows build
 - `--fix` added `this->` inside static member functions, friend functions and free functions, which did not compile
