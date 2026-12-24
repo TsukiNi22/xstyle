@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Windows: the configuration of the user is read from `%USERPROFILE%` when `HOME` is not set (it was looked up from the current directory)
 - Windows: the reports are written in UTF-8 on the console
+- Windows: arguments, environment and paths with accents are read correctly (UTF-8 code page of the executable)
 
 ### Added
 - Windows installer (`xstyle-windows-x64-setup.exe`, added to the `PATH`) and zip with the licences of the shipped dlls, attached to the releases, tested on a real Windows by the CI
