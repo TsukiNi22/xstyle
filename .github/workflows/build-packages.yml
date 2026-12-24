@@ -36,6 +36,12 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Install libx
+        run: |
+          set -euo pipefail
+          curl -fsSL https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libx
+          dnf install -y libx-op
+
       - name: Cache ccache
         uses: actions/cache@v5
         with:
@@ -133,6 +139,12 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
+
+      - name: Install libx
+        run: |
+          set -euo pipefail
+          curl -fsSL https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libx
+          dnf install -y mingw64-libx-op
 
       - name: Cache ccache
         uses: actions/cache@v5

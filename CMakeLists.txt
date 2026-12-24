@@ -69,6 +69,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Moderne compilation -fPIE
 # =========================
 set(LIBUTILS_VERSION 5.0.0) # Minimal libutils (its own major only: 5.x, Windows packages mingw64-libutils*)
 find_package(utils ${LIBUTILS_VERSION} CONFIG REQUIRED) # Check utils dependencies existance
+set(LIBX_VERSION 0.7) # Minimal libx (its app section: run_command)
+find_package(libx ${LIBX_VERSION} CONFIG REQUIRED COMPONENTS app)
 find_program(CCACHE_PROGRAM ccache) # Used for cache during compilation
 if (CCACHE_PROGRAM)
     set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
@@ -286,13 +288,13 @@ foreach(target ${COMPILED_TARGETS})
     target_include_directories(${target} PRIVATE ${CMAKE_BINARY_DIR}/generated) # xstyle/Font.hpp
 endforeach()
 if(XSTYLE_PACKAGE_LIB)
-    target_link_libraries(${TARGET_LIB} PUBLIC utils::utils) # The users of the library need libutils too
+    target_link_libraries(${TARGET_LIB} PUBLIC utils::utils PRIVATE x::app) # The users of the library need libutils too
 endif()
 if(XSTYLE_PACKAGE_BIN)
     if(XSTYLE_PACKAGE_LIB)
         target_link_libraries(${TARGET} PRIVATE ${TARGET_LIB})
     else()
-        target_link_libraries(${TARGET} PRIVATE utils::utils)
+        target_link_libraries(${TARGET} PRIVATE utils::utils x::app)
     endif()
     if(WIN32 AND NOT XSTYLE_SHARED_LIB)
         target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++ -static) # standalone .exe (no MinGW runtime dll)
@@ -454,6 +456,10 @@ if(XSTYLE_PACKAGE_DEV)
             endif()
         endif()
 
+        set(XSTYLE_CONFIG_LIBX "")
+        if(XSTYLE_PACKAGE_LIB)
+            set(XSTYLE_CONFIG_LIBX "find_dependency(libx ${LIBX_VERSION} CONFIG COMPONENTS app) # Linked by the compiled library")
+        endif()
         configure_package_config_file(
             ${CMAKE_SOURCE_DIR}/cmake/package/Config.cmake.in
             ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}Config.cmake
@@ -527,11 +533,13 @@ if(WIN32)
         /usr/x86_64-w64-mingw32/sys-root/mingw/share/licenses
     )
     set(LIBUTILS_PACKAGE "mingw64-libutils")
+    set(LIBX_PACKAGE "mingw64-libx")
     set(SYSTEM_DEPENDS "") # no Debian package of the MinGW OpenSSL
     set(RPM_SYSTEM_REQUIRES ", mingw64-openssl") # dll of the sysroot needed by libutils
 else()
     set(PACKAGE_PREFIX "")
     set(LIBUTILS_PACKAGE "libutils")
+    set(LIBX_PACKAGE "libx")
     set(SYSTEM_DEPENDS "")
     set(RPM_SYSTEM_REQUIRES "") # found by the RPM auto requires (openssl-libs)
     set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION # completion folders owned by the shells
@@ -752,6 +760,10 @@ else()
             set(CPACK_DEBIAN_LIB_PACKAGE_DEPENDS "${LIBUTILS_PACKAGE}-${VARIANT} (>= ${LIBUTILS_VERSION})${SYSTEM_DEPENDS}")
             set(CPACK_ARCH_LIB_PACKAGE_DEPENDS "${LIBUTILS_PACKAGE}-${VARIANT}>=${ARCH_LIBUTILS_VERSION}")
         endif()
+        # The compiled library links libx (the static libraries of its -op package)
+        string(APPEND CPACK_RPM_LIB_PACKAGE_REQUIRES ", ${LIBX_PACKAGE}-op >= ${LIBX_VERSION}")
+        string(APPEND CPACK_DEBIAN_LIB_PACKAGE_DEPENDS ", ${LIBX_PACKAGE}-op (>= ${LIBX_VERSION})")
+        list(APPEND CPACK_ARCH_LIB_PACKAGE_DEPENDS "${LIBX_PACKAGE}-op>=${LIBX_VERSION}")
         if(VARIANT STREQUAL "db" AND NOT WIN32)
             set(CPACK_RPM_LIB_PACKAGE_SUGGESTS "gdb")
             set(CPACK_DEBIAN_LIB_PACKAGE_SUGGESTS "gdb")

@@ -49,7 +49,7 @@ add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 # Dependencies
 # =========================
 target_include_directories(${TARGET} PRIVATE ../include/ ${CMAKE_BINARY_DIR}/generated .)
-target_link_libraries(${TARGET} PRIVATE utils::utils GTest::gtest GTest::gtest_main)
+target_link_libraries(${TARGET} PRIVATE utils::utils x::app GTest::gtest GTest::gtest_main)
 if(XSTYLE_PACKAGE_LIB)
     target_link_libraries(${TARGET} PRIVATE ${TARGET_LIB})
 endif()

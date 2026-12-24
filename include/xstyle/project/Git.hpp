@@ -6,7 +6,7 @@ File Name:
 ##  @file Git.hpp
 
 File Description:
-##  Git helpers of xstyle (libutils Process): changed lines, dirty files, commit of the fixes
+##  Git helpers of xstyle (git run through libx): changed lines, dirty files, commit of the fixes
 \**************************************************************/
 
 #ifndef GIT_H

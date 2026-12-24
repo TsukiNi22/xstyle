@@ -10,39 +10,28 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
-#define _Encapsulation
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/project/Git.hpp"
 #include "xstyle/Tools.hpp"
-#include <unistd.h>
-#include <fcntl.h>
+#include <x/app/process/Command.hpp>
 #include <sstream>
+#include <chrono>
+#include <limits>
 #include <regex>
 
 /* git */
 _cold xstyle::git::Result xstyle::git::run(const std::filesystem::path& dir, const std::vector<std::string>& args)
 {
-    // stdout captured through a pipe, stderr silenced (the caller reports the failures)
-    utils::encapsulation::Pipe pipe;
-    utils::encapsulation::Process process;
+    // stderr silenced (the caller reports the failures), a commit can run long hooks & a diff can be large
+    x::app::CommandOptions options;
+    options.timeout = std::chrono::minutes(30);
+    options.limit = std::numeric_limits<std::size_t>::max();
+    options.errors = x::app::ErrorOutput::Dropped;
     std::vector<std::string> argv = {"-C", dir.string()};
-    xstyle::git::Result result;
-    const int null = ::open("/dev/null", O_WRONLY);
-
     argv.insert(argv.end(), args.begin(), args.end());
-    pipe.trigger();
-    process.dup(pipe.getWrite(), STDOUT_FILENO);
-    if (null != -1) process.dup(null, STDERR_FILENO);
-    (void)process.spawn("git", argv);
-    pipe.closeWrite();
-    if (null != -1) ::close(null);
-    char buffer[4096];
-    for (ssize_t n = ::read(pipe.getRead(), buffer, sizeof(buffer)); n > 0; n = ::read(pipe.getRead(), buffer, sizeof(buffer)))
-        result.out.append(buffer, static_cast<std::size_t>(n));
-    const utils::encapsulation::Status status = process.wait();
-    result.code = status.exited ? status.code : -1;
-    return result;
+    x::app::CommandResult result = x::app::run_command("git", argv, options);
+    return xstyle::git::Result{result.timedOut ? -1 : result.code, std::move(result.output)};
 }
 
 _cold std::optional<std::filesystem::path> xstyle::git::root(const std::filesystem::path& dir)

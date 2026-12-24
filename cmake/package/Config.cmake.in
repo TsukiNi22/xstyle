@@ -3,6 +3,7 @@
 # Dependencies
 include(CMakeFindDependencyMacro)
 find_dependency(utils @LIBUTILS_VERSION@ CONFIG REQUIRED) # The public headers include <utils/utils.hpp>
+@XSTYLE_CONFIG_LIBX@
 
 # Custom error message if the required variant isn't installed (packages lib@LIB_NAME@-db / -as / -op)
 if(WIN32)
