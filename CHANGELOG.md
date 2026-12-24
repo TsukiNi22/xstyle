@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release]
+## [pre-release] (empty)
+
+## v1.7.3 - 2026-12-24
 ### Fixed
 - Windows: the configuration of the user is read from `%USERPROFILE%` when `HOME` is not set (it was looked up from the current directory)
 - Windows: the reports are written in UTF-8 on the console

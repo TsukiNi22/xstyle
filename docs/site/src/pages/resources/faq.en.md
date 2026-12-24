@@ -24,7 +24,7 @@ They need libutils installed **and** used by the project (`find_package(utils)`,
 
 ## Does it work on Windows? {#windows}
 
-No: xstyle uses POSIX calls and is built for Linux only (RPM, DEB, Arch). It checks Windows code (line endings `G-CRLF` included) from Linux.
+Yes, since v1.7.3: [a setup or a zip](page:getting-started#windows), besides the Linux packages (RPM, DEB, Arch).
 
 ## How do I check only my changes? {#changes}
 

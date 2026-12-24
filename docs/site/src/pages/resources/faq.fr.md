@@ -24,7 +24,7 @@ Il faut que libutils soit installée **et** utilisée par le projet (`find_packa
 
 ## Ça marche sous Windows ? {#windows}
 
-Non : xstyle utilise des appels POSIX et n'est compilé que pour Linux (RPM, DEB, Arch). Il vérifie du code Windows (fins de ligne `G-CRLF` comprises) depuis Linux.
+Oui, depuis la v1.7.3 : [un installateur ou un zip](page:getting-started#windows), en plus des paquets Linux (RPM, DEB, Arch).
 
 ## Comment ne vérifier que mes modifications ? {#changes}
 
