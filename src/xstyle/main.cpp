@@ -10,14 +10,14 @@ File Description:
 ##  for me, life is all about functions...
 \**************************************************************/
 
+#ifdef _WIN32
+    #include <windows.h> // SetConsoleOutputCP (before libutils: its _unused macro clashes)
+#endif
 #define _Exception
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/cli/Core.hpp"
 #include "xstyle/Tools.hpp"
-#ifdef _WIN32
-    #include <windows.h>
-#endif
 #include <algorithm>
 #include <exception>
 #include <iostream>
