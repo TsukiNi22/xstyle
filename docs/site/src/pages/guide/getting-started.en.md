@@ -49,7 +49,7 @@ The setup wants a folder of its own, and uninstalling removes only what it insta
 
 ## Build from the sources {#sources}
 
-Needs `clang++` (C++20), `cmake >= 3.20` and libutils `5.x` (`>= 5.0.0`).
+Needs `clang++` (C++20), `cmake >= 3.20`, libutils `5.x` (`>= 5.0.0`) and [libx](https://github.com/TsukiNi22/libx) `>= 0.7.0` (linked into the binary).
 
 ```bash "Terminal"
 git clone https://github.com/TsukiNi22/xstyle.git && cd xstyle

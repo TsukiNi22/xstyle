@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.7.5 - 2026-12-24
+### Changed
+- `git` is run through [libx](https://github.com/TsukiNi22/libx): building from sources needs `libx` >= 0.7.0 (linked statically, the binary packages gain no dependency)
+### Fixed
+- `--fix` of the include order moved `windows.h` / `winsock2.h` below the personal libs or the other Windows headers, which broke the Windows build
+- `--fix` added `this->` inside static member functions, friend functions and free functions, which did not compile
+
 ## v1.7.4 - 2026-12-24
 ### Fixed
 - **Data loss** in the Windows uninstaller: it removed the whole install folder, so files that were already in a folder you chose (installer page, `/D=`) were deleted with it. It now removes only the files it installed, and a folder that holds something else is refused. Before uninstalling a copy of 1.7.3 or older, run the new setup over it first

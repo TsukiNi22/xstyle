@@ -34,11 +34,13 @@ on the `gh-pages` branch, also listed in [my-universe](https://tsukini22.github.
 | Name + Link | Status | Last Update |
 | ----------- | ------ | ----------- |
 | [libutils](https://github.com/TsukiNi22/libutils) | ![CD - Dispatch](https://github.com/TsukiNi22/libutils/actions/workflows/dispatch.yml/badge.svg) | ![](https://img.shields.io/github/last-commit/TsukiNi22/libutils) |
+| [libx](https://github.com/TsukiNi22/libx) | ![CD - Dispatch](https://github.com/TsukiNi22/libx/actions/workflows/dispatch.yml/badge.svg) | ![](https://img.shields.io/github/last-commit/TsukiNi22/libx) |
 
 | Name | Version | Fedora (`dnf`) | Debian/Ubuntu (`apt`) | Arch (`pacman`) |
 | ---- | ------- | -------------- | --------------------- | --------------- |
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
+| `libx` | `>= 0.7.0` | `libx-op` | from sources | `libx-op` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
 
@@ -142,7 +144,7 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 > [!NOTE]
 > Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).
 
-Cross build from Linux (`mingw64-gcc-c++`, `mingw64-libutils`, `mingw64-openssl`, `zip`, `mingw32-nsis` for the setup):
+Cross build from Linux (`mingw64-gcc-c++`, `mingw64-libutils`, `mingw64-libx-op`, `mingw64-openssl`, `zip`, `mingw32-nsis` for the setup):
 ```bash
 scripts/bundle_windows.sh --installer  # dist/xstyle-windows-x64.zip and -setup.exe
 ```
