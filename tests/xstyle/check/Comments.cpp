@@ -16,10 +16,16 @@ File Description:
 #include <fstream>
 #include <string>
 
+/* temporary files */
+static std::filesystem::path temp_file_(const std::string& name) // one per test: ctest runs them in parallel
+{
+    return std::filesystem::path(testing::TempDir()) / (std::string(testing::UnitTest::GetInstance()->current_test_info()->name()) + "_" + name);
+}
+
 /* tools */
 static std::vector<std::size_t> block_lines_(const std::string& members) // 1-based lines reported by CPP-CLASS-BLOCK
 {
-    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_blocks.hpp";
+    const std::filesystem::path path = temp_file_("xstyle_blocks.hpp");
     std::ofstream(path) << "class Foo {\n    public:\n        // ----------- Destructor --------- //\n        ~Foo() = default;\n\n" << members << "};\n";
     const xstyle::SourceFile file(path, "xstyle_blocks.hpp", xstyle::Language::Cpp);
     xstyle::check::Issues issues;

@@ -48,3 +48,4 @@ $left = @($folder) + $keys | Where-Object { Test-Path $_ }
 if ($left) { throw "left after the uninstall: $($left -join ', ')" }
 if (InPath) { throw "left in the PATH: $folder" }
 Write-Host "setup ok: install, run, uninstall"
+exit 0 # else the step takes the code of the last program run (1: the check found its issue)

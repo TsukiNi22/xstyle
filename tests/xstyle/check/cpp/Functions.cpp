@@ -16,10 +16,16 @@ File Description:
 #include <fstream>
 #include <string>
 
+/* temporary files */
+static std::filesystem::path temp_file_(const std::string& name) // one per test: ctest runs them in parallel
+{
+    return std::filesystem::path(testing::TempDir()) / (std::string(testing::UnitTest::GetInstance()->current_test_info()->name()) + "_" + name);
+}
+
 /* tools */
 static std::vector<std::size_t> this_lines_(const std::string& content) // 1-based lines reported by CPP-THIS
 {
-    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_this.cpp";
+    const std::filesystem::path path = temp_file_("xstyle_this.cpp");
     std::ofstream(path) << content;
     const xstyle::SourceFile file(path, "xstyle_this.cpp", xstyle::Language::Cpp);
     xstyle::check::Issues issues;
@@ -47,7 +53,7 @@ TEST(CppFunctions, OutOfLineMemberNeedsThis)
 /* single statement */
 static std::size_t single_statements_(const std::string& content) // count of CPP-SINGLE-STATEMENT
 {
-    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_single.cpp";
+    const std::filesystem::path path = temp_file_("xstyle_single.cpp");
     std::ofstream(path) << content;
     const xstyle::SourceFile file(path, "xstyle_single.cpp", xstyle::Language::Cpp);
     xstyle::check::Issues issues;
@@ -62,7 +68,7 @@ static std::size_t single_statements_(const std::string& content) // count of CP
 
 TEST(CppFunctions, HelperOfAHeaderIsNotAMember)
 {
-    const std::filesystem::path path = std::filesystem::path(testing::TempDir()) / "xstyle_helper.cpp";
+    const std::filesystem::path path = temp_file_("xstyle_helper.cpp");
     std::ofstream(path) << "void Foo::run(void)\n{\n    helper_();\n}\n";
     const xstyle::SourceFile file(path, "xstyle_helper.cpp", xstyle::Language::Cpp);
     xstyle::ProjectInfo project;
