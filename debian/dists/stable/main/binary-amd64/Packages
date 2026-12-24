@@ -214,6 +214,24 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
 Description: Coding style checker / fixer (global)
 
+Package: xstyle
+Version: 1.7.2-1
+Maintainer: TsukiNi22
+Installed-Size: 4
+Depends: xstyle-op (>= 1.7.2)
+Conflicts: xstyle-pre
+Breaks: xstyle-pre
+Replaces: xstyle-pre (<= 1.7.2)
+Filename: pool/main/xstyle-1.7.2-Linux.deb
+Size: 622
+MD5sum: 3c46a58f0812026733fb6abcfa2b660d
+SHA1: a9eccfdde4493fe1b9d5fbd5ebbbf841831d5b51
+SHA256: 9f37999db435ab39b52434630ffbe0c299243080ded4536f833e13cb69418fae
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (global)
+
 Package: xstyle-as
 Version: 1.0.0-1
 Maintainer: TsukiNi22
@@ -413,6 +431,23 @@ Size: 14040740
 MD5sum: 632d9c4f72ca6eb25404c5c6c843df4b
 SHA1: 1cc7af4a9e58821c393214a368822e64cf892f8e
 SHA256: 1948beb33de53e24c0c9b2cde80e518a3de12eb616bc61b036122e0e24280942
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (asan)
+
+Package: xstyle-as
+Version: 1.7.2-1
+Maintainer: TsukiNi22
+Installed-Size: 42215
+Conflicts: xstyle-db, xstyle-db-pre, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Breaks: xstyle-db, xstyle-db-pre, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Replaces: xstyle-as-pre (<= 1.7.2)
+Filename: pool/main/xstyle-as-1.7.2-Linux-bin.deb
+Size: 14045276
+MD5sum: 2fc32c7111878c010f5e9833c0805344
+SHA1: ba1dee3d38fea65bca4772da653d071ae4a55802
+SHA256: 9167ab6b033c2f25f1508d0eff78dc30d41868d4a74b7c805119dbaab6c0bddb
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
@@ -666,6 +701,24 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
 Description: Coding style checker / fixer (debug)
 
+Package: xstyle-db
+Version: 1.7.2-1
+Maintainer: TsukiNi22
+Installed-Size: 32575
+Suggests: gdb
+Conflicts: xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Breaks: xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Replaces: xstyle-db-pre (<= 1.7.2)
+Filename: pool/main/xstyle-db-1.7.2-Linux-bin.deb
+Size: 11238784
+MD5sum: aeed98160b879fee5b2abf5f04b85bb5
+SHA1: ccc99853600db4907849ffe9cdcd35df2273804f
+SHA256: fbe48e05abc15caa5e9e94898bb0fcad95f7ec218a2f2cafb2daebe099a751cc
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (debug)
+
 Package: xstyle-db-pre
 Version: 1.1.0-2
 Maintainer: TsukiNi22
@@ -899,6 +952,23 @@ Size: 876244
 MD5sum: 78ea15d4ade0cff81766244975ab8a31
 SHA1: 04365d92bc0f5d449647af92590600e0b668a70d
 SHA256: bb9f447dd03343bab56260f7331c78da2f1dcb4ef2311eb83dc9b51f2351d0a8
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (optimized)
+
+Package: xstyle-op
+Version: 1.7.2-1
+Maintainer: TsukiNi22
+Installed-Size: 2311
+Conflicts: xstyle-db, xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op-pre
+Breaks: xstyle-db, xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op-pre
+Replaces: xstyle-op-pre (<= 1.7.2)
+Filename: pool/main/xstyle-op-1.7.2-Linux-bin.deb
+Size: 878014
+MD5sum: 418bb58dc605f809e3e5ad724e9ef2b6
+SHA1: 3d8d9ea6e33dac175cd0167282207af663f2e18d
+SHA256: 04874a81e2973b6791b3d2caa68dab721edc9b48f1a70866320a7707a3448fe3
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
