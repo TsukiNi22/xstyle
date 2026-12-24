@@ -1,9 +1,9 @@
 +++
 title = "Getting started"
-summary = "Install xstyle from its packages or its sources, then run the first check."
+summary = "Install xstyle from its packages, on Windows or from its sources, then run the first check."
 section = "guide"
 order = 1
-keywords = "install setup dnf apt pacman my-universe packages first run build cmake"
+keywords = "install setup windows zip dnf apt pacman my-universe packages first run build cmake"
 +++
 
 xstyle is one binary, `xstyle`, with no configuration file: install it, run it in a project.
@@ -32,6 +32,18 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 
 > [!NOTE]
 > An `invalid hash` error of `dnf` / `apt` is fixed by cleaning the cache of the tool, or by running `setup.sh` again.
+
+## Install on Windows {#windows}
+
+Since v1.7.3, from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest):
+
+| File | Install |
+|---|---|
+| `xstyle-windows-x64-setup.exe` | Into `Program Files`, added to the `PATH`, uninstalled from *Add or remove programs* |
+| `xstyle-windows-x64.zip` | Unzip anywhere |
+
+> [!NOTE]
+> Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).
 
 ## Build from the sources {#sources}
 
