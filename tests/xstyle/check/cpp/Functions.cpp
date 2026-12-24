@@ -50,6 +50,46 @@ TEST(CppFunctions, OutOfLineMemberNeedsThis)
     EXPECT_EQ(this_lines_("std::string a::Foo::operator()(void)\n{\n    return step_();\n}\n"), std::vector<std::size_t>{3});
 }
 
+TEST(CppFunctions, OutOfLineStaticMemberHasNoThis)
+{
+    const std::string declared = "class Foo {\n    static void stat_(void);\n    static int twice(int value);\n    static inline int _count = 0;\n};\n";
+
+    EXPECT_TRUE(this_lines_(declared + "void Foo::stat_(void)\n{\n    _count = 1;\n    help_();\n}\n").empty());
+    EXPECT_TRUE(this_lines_(declared + "int a::Foo::twice(int value)\n{\n    return _count + value;\n}\n").empty());
+}
+
+TEST(CppFunctions, StaticMemberDeclaredInAHeaderHasNoThis)
+{
+    const std::filesystem::path path = temp_file_("xstyle_static.cpp");
+    std::ofstream(path) << "void Foo::stat(void)\n{\n    step_();\n}\n";
+    const xstyle::SourceFile file(path, "xstyle_static.cpp", xstyle::Language::Cpp);
+    xstyle::ProjectInfo project;
+    project.staticMethods = {"Foo::stat"};
+    xstyle::check::Issues issues;
+
+    xstyle::check::cpp(file, project, issues);
+    for (const xstyle::Issue& issue: issues)
+        EXPECT_NE(issue.code, "CPP-THIS");
+    std::filesystem::remove(path);
+}
+
+TEST(CppFunctions, FriendAndFreeFunctionsHaveNoThis)
+{
+    EXPECT_TRUE(this_lines_("class Foo {\n    friend void peek(Foo& f)\n    {\n        f._value = _global;\n    }\n};\n").empty());
+    EXPECT_TRUE(this_lines_("int once(int _value)\n{\n    return _value;\n}\n").empty());
+    EXPECT_TRUE(this_lines_("namespace app {\n    int twice(int value);\n}\nint app::twice(int _value)\n{\n    return _value;\n}\n").empty());
+}
+
+TEST(CppFunctions, ConversionOperatorNeedsThis)
+{
+    EXPECT_EQ(this_lines_("Foo::operator bool(void) const\n{\n    return _ok;\n}\n"), std::vector<std::size_t>{3});
+}
+
+TEST(CppFunctions, ConstructorAfterABraceInitNeedsThis)
+{
+    EXPECT_EQ(this_lines_("Foo::Foo(void)\n: _a{1}\n{\n    _b = 2;\n}\n"), std::vector<std::size_t>{4});
+}
+
 /* single statement */
 static std::size_t single_statements_(const std::string& content) // count of CPP-SINGLE-STATEMENT
 {

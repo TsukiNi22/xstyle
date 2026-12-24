@@ -41,6 +41,7 @@ set(SRC
     # Checks
     xstyle/check/Comments.cpp
     xstyle/check/cpp/Functions.cpp
+    xstyle/check/cpp/Preprocessor.cpp
 )
 add_executable(${TARGET} ${SRC} ${SRC_PROJECT})
 

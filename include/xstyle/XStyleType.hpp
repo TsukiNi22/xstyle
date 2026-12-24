@@ -165,6 +165,9 @@ struct ProjectInfo {
     std::unordered_set<std::string> returning; // free functions of the project returning a value (their result must be used or cast to (void))
     std::unordered_set<std::string> voidFunctions; // free functions of the project returning void (a name in both sets is ambiguous: never reported)
     std::unordered_set<std::string> helpers; // unqualified free functions named name_ (declared in a header: called without this->)
+    std::unordered_set<std::string> staticMethods; // Class::name of the static member functions (their out of line body has no this)
+    std::unordered_set<std::string> namespaces; // every component of the namespace names
+    std::unordered_set<std::string> classes; // class / struct names
 };
 
 struct Options {

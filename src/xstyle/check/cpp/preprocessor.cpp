@@ -13,6 +13,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xstyle/check/cpp/Cpp.hpp"
 #include "xstyle/Tools.hpp"
+#include <unordered_set>
 #include <algorithm>
 #include <cctype>
 #include <regex>
@@ -290,6 +291,26 @@ _hot void preprocessor_(const xstyle::SourceFile& file, xstyle::check::Issues& i
     outer_directives_(file, found, directive, issues);
 }
 
+// Include unit: the defines glued to the include below them
+struct IncludeUnit {
+    int group; // -1 kept on top, 0 personal, 1 project, 2 external
+    std::size_t length; // longest first
+    std::vector<std::string> lines;
+};
+
+// The group and rank of an include; a Windows header the others need stays ahead of them, on top when it was before the personal libs
+_hot static IncludeUnit include_unit_(const std::smatch& match, const xstyle::ProjectInfo& project, const bool personalSeen)
+{
+    static const std::unordered_set<std::string> windows = {"windows.h", "winsock2.h", "ws2tcpip.h", "mswsock.h"};
+    const std::string target = match[2].str();
+    const bool personal = !project.isLibutils && (target.starts_with("utils/") || target == "utils.hpp");
+    const int group = personal ? 0 : match[1].str() == "\"" ? 1 : 2;
+
+    if (!windows.contains(xstyle::lower(target))) return IncludeUnit{group, target.size(), {}};
+    if (!personalSeen) return IncludeUnit{-1, 0, {}}; // the same rank: their order is kept
+    return IncludeUnit{group, std::string::npos, {}};
+}
+
 _hot void includes_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project, xstyle::check::Issues& issues)
 {
     static const std::regex include(R"(^\s*#\s*include\s*([<"])([^>"]+)[>"])");
@@ -308,29 +329,24 @@ _hot void includes_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& p
             continue;
         }
 
-        // Units: the defines glued to the include below them
-        struct Unit {
-            int group;
-            std::size_t length;
-            std::vector<std::string> lines;
-        };
-        std::vector<Unit> units;
+        std::vector<IncludeUnit> units;
         std::vector<std::string> pending;
         std::size_t includes = 0;
+        bool personalSeen = false;
         for (std::size_t k = i; k < end; ++k) {
             pending.push_back(lines[k]);
             if (!std::regex_search(lines[k], match, include)) continue;
-            const std::string target = match[2].str();
-            const bool personal = !project.isLibutils && (target.starts_with("utils/") || target == "utils.hpp");
-            units.push_back(Unit{personal ? 0 : match[1].str() == "\"" ? 1 : 2, target.size(), pending});
+            units.push_back(include_unit_(match, project, personalSeen));
+            units.back().lines = pending;
+            personalSeen |= units.back().group == 0;
             pending.clear();
             ++includes;
         }
         if (pending.empty() && includes >= 2) {
-            std::vector<Unit> sorted = units;
-            std::stable_sort(sorted.begin(), sorted.end(), [](const Unit& a, const Unit& b) {return a.group != b.group ? a.group < b.group : a.length > b.length;});
+            std::vector<IncludeUnit> sorted = units;
+            std::stable_sort(sorted.begin(), sorted.end(), [](const IncludeUnit& a, const IncludeUnit& b) {return a.group != b.group ? a.group < b.group : a.length > b.length;});
             std::vector<std::string> fixed;
-            for (const Unit& unit: sorted)
+            for (const IncludeUnit& unit: sorted)
                 fixed.insert(fixed.end(), unit.lines.begin(), unit.lines.end());
             if (fixed != std::vector<std::string>(lines.begin() + static_cast<std::ptrdiff_t>(i), lines.begin() + static_cast<std::ptrdiff_t>(end)))
                 issues.add(file, i, 0, "CPP-INCLUDE-ORDER", "Includes not in order (personal libs, project, external; longest first)", "",

@@ -167,6 +167,31 @@ _cold bool xstyle::skipped_directory(const std::string& name)
     return name.starts_with(".") || skipped.contains(name) || name.starts_with("build") || name.starts_with("cmake-build");
 }
 
+// The namespace / class a brace names
+_hot static void named_scope_(const xstyle::Brace& brace, xstyle::ProjectInfo& project)
+{
+    if (brace.kind == xstyle::Scope::Class || brace.kind == xstyle::Scope::Struct) project.classes.insert(brace.name);
+    if (brace.kind != xstyle::Scope::Namespace) return;
+    for (const std::string& part: xstyle::split(brace.name, ':'))
+        if (!part.empty()) project.namespaces.insert(part);
+}
+
+_hot void xstyle::scan_scopes(const xstyle::SourceFile& source, xstyle::ProjectInfo& project)
+{
+    static const std::regex staticMethod(R"(^[^;{=]*?\bstatic\b[^;{(=]*?\b(\w+)\s*\()");
+    const std::vector<std::string>& code = source.getCode();
+    const std::vector<xstyle::Brace>& braces = source.getBraces();
+
+    for (const xstyle::Brace& brace: braces)
+        named_scope_(brace, project);
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        const std::size_t b = source.getInfo()[i].brace;
+        std::smatch match;
+        if (b == NO_INDEX || (braces[b].kind != xstyle::Scope::Class && braces[b].kind != xstyle::Scope::Struct)) continue;
+        if (code[i].find("static") != std::string::npos && std::regex_search(code[i], match, staticMethod)) project.staticMethods.insert(braces[b].name + "::" + match[1].str());
+    }
+}
+
 _cold static void declarations_(const std::filesystem::path& path, const xstyle::Language language, xstyle::ProjectInfo& project)
 {
     // Free functions declared / defined at the file / namespace level: <type> name(...) -> returning, void name(...) -> voidFunctions
@@ -177,6 +202,7 @@ _cold static void declarations_(const std::filesystem::path& path, const xstyle:
     const std::vector<std::string>& code = source.getCode();
     const std::vector<xstyle::LineInfo>& info = source.getInfo();
 
+    xstyle::scan_scopes(source, project);
     for (std::size_t i = 0; i < code.size(); ++i) {
         std::smatch match;
         if (info[i].preprocessor || info[i].inFunction || info[i].parenDepth > 0 || code[i].find('(') == std::string::npos) continue;

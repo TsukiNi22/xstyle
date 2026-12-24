@@ -12,6 +12,7 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xstyle/check/cpp/Cpp.hpp"
+#include "xstyle/project/Project.hpp"
 #include "xstyle/Tools.hpp"
 #include <unordered_set>
 #include <cctype>
@@ -20,14 +21,13 @@ File Description:
 
 namespace xstyle::check::cxx { // namespace start
 
-_hot static bool in_function_(const xstyle::SourceFile& file, const std::size_t line, bool& isStatic, std::size_t& function)
+_hot static bool in_function_(const xstyle::SourceFile& file, const std::size_t line, std::size_t& function)
 {
-    // Walk the enclosing braces up to the function (static member function: no this)
+    // Walk the enclosing braces up to the function
     std::size_t b = file.getInfo()[line].brace;
     while (b != NO_INDEX) {
         const xstyle::Brace& brace = file.getBraces()[b];
         if (brace.kind == xstyle::Scope::Function) {
-            isStatic = brace.isStatic;
             function = b;
             return true;
         }
@@ -48,6 +48,51 @@ _hot static bool member_function_(const xstyle::SourceFile& file, const std::siz
     static const std::regex qualified(R"(::\s*(?:~?\w+|operator\b[^(]*)\s*$)");
     const std::size_t open = brace.header.find('(');
     return open != std::string::npos && std::regex_search(brace.header.substr(0, open), qualified);
+}
+
+// Names known from the whole project and from this file alone
+_hot static bool known_(const std::unordered_set<std::string>& project, const std::unordered_set<std::string>& local, const std::string& name)
+{
+    return project.contains(name) || local.contains(name);
+}
+
+// No this in this body: static (here or in its class), friend, or a free function (unqualified or qualified by a namespace)
+_hot static bool without_this_(const xstyle::SourceFile& file, const std::size_t function, const xstyle::ProjectInfo& project, const xstyle::ProjectInfo& local)
+{
+    static const std::regex friendWord(R"(\bfriend\b)");
+    // <return type> [Qualifier::]name, not the rest of a constructor init list
+    static const std::regex definition(R"(^[^,:].*[\s*&>]((?:\w+(?:<[^<>]*>)?::)*)(\w+)\s*$)");
+    static const std::regex arguments(R"(<[^<>]*>)");
+    const xstyle::Brace& brace = file.getBraces()[function];
+    std::smatch match;
+
+    if (brace.isStatic || std::regex_search(brace.header, friendWord)) return true;
+    const xstyle::Scope parent = brace.parent == NO_INDEX ? xstyle::Scope::Global : file.getBraces()[brace.parent].kind;
+    if (parent == xstyle::Scope::Class || parent == xstyle::Scope::Struct) return false;
+    const std::size_t open = brace.header.find('(');
+    if (open == std::string::npos) return false;
+    std::string head = brace.header.substr(0, open);
+    const std::size_t conversion = head.find("operator");
+    if (conversion != std::string::npos) head.resize(conversion + 8); // operator bool: bool is not the name
+    if (!std::regex_search(head, match, definition)) return false; // constructor, destructor, conversion operator
+    std::string qualifier = std::regex_replace(match[1].str(), arguments, "");
+    if (qualifier.empty()) return true;
+    qualifier.resize(qualifier.size() - 2);
+    const std::string owner = qualifier.substr(qualifier.rfind(':') + 1); // npos + 1 = 0: no :: left
+    if (known_(project.namespaces, local.namespaces, owner) && !known_(project.classes, local.classes, owner)) return true;
+    return known_(project.staticMethods, local.staticMethods, owner + "::" + match[2].str());
+}
+
+// The function bodies of the file that have no this
+_hot static std::set<std::size_t> bodies_without_this_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project)
+{
+    xstyle::ProjectInfo local;
+    std::set<std::size_t> bodies;
+
+    xstyle::scan_scopes(file, local);
+    for (std::size_t b = 0; b < file.getBraces().size(); ++b)
+        if (file.getBraces()[b].kind == xstyle::Scope::Function && without_this_(file, b, project, local)) bodies.insert(b);
+    return bodies;
 }
 
 // Free functions defined in the file (static helpers name_ are called without this->), and local lambdas named name_
@@ -111,18 +156,17 @@ struct Segment {
 };
 
 // The bodies started on a previous line, then the bodies opened on this line
-_hot static std::vector<Segment> segments_(const xstyle::SourceFile& file, const std::size_t i)
+_hot static std::vector<Segment> segments_(const xstyle::SourceFile& file, const std::size_t i, const std::set<std::size_t>& withoutThis)
 {
     const std::vector<xstyle::Brace>& braces = file.getBraces();
     const bool inFunction = file.getInfo()[i].inFunction;
     const std::size_t size = file.getCode()[i].size();
     std::vector<Segment> segments;
-    bool isStatic = false;
     std::size_t function = NO_INDEX;
 
-    if (inFunction && in_function_(file, i, isStatic, function) && !isStatic) segments.push_back({0, size, member_function_(file, function)});
+    if (inFunction && in_function_(file, i, function) && !withoutThis.contains(function)) segments.push_back({0, size, member_function_(file, function)});
     for (std::size_t b = 0; b < braces.size() && !inFunction; ++b) {
-        if (braces[b].openLine != i || braces[b].kind != xstyle::Scope::Function || braces[b].isStatic) continue;
+        if (braces[b].openLine != i || braces[b].kind != xstyle::Scope::Function || withoutThis.contains(b)) continue;
         segments.push_back({braces[b].openColumn + 1, braces[b].closeLine == i ? braces[b].closeColumn : size, member_function_(file, b)});
     }
     return segments;
@@ -152,14 +196,14 @@ _hot static void accesses_(const std::string& line, const Segment& part, const x
 
 // this-> on every member access
 _hot static void this_access_(const xstyle::SourceFile& file, const std::size_t i, const xstyle::ProjectInfo& project, const std::set<std::string>& freeFunctions,
-    xstyle::check::Issues& issues)
+    const std::set<std::size_t>& withoutThis, xstyle::check::Issues& issues)
 {
     // SLOT() / SIGNAL() of Qt stringify their argument: this-> inside would name another method
     static const std::regex stringified(R"(\b(?:SIGNAL|SLOT)\s*\()");
     const std::string& line = file.getCode()[i];
     std::set<std::size_t> positions;
 
-    for (const Segment& segment: segments_(file, i))
+    for (const Segment& segment: segments_(file, i, withoutThis))
         accesses_(line, segment, project, freeFunctions, positions);
     for (std::sregex_iterator it(line.begin(), line.end(), stringified); it != std::sregex_iterator(); ++it) {
         const std::size_t from = xstyle::start_of(*it, 0);
@@ -182,11 +226,12 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
     const bool cpp = file.getLanguage() == xstyle::Language::Cpp;
     const std::vector<xstyle::LineInfo>& info = file.getInfo();
     const std::set<std::string> freeFunctions = free_functions_(file, project);
+    const std::set<std::size_t> withoutThis = cpp ? bodies_without_this_(file, project) : std::set<std::size_t>{};
 
     for (std::size_t i = 0; i < file.getCode().size(); ++i) {
         if (info[i].preprocessor) continue;
         if (!info[i].inFunction && info[i].parenDepth == 0) void_param_(file, i, issues);
-        if (cpp) this_access_(file, i, project, freeFunctions, issues);
+        if (cpp) this_access_(file, i, project, freeFunctions, withoutThis, issues);
     }
 }
 
