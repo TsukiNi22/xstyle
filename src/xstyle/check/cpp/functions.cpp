@@ -50,24 +50,15 @@ _hot static bool member_function_(const xstyle::SourceFile& file, const std::siz
     return open != std::string::npos && std::regex_search(brace.header.substr(0, open), qualified);
 }
 
-_hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project, xstyle::check::Issues& issues)
+// Free functions defined in the file (static helpers name_ are called without this->), and local lambdas named name_
+_hot static std::set<std::string> free_functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project)
 {
-    static const std::regex emptyParams(R"(\(\s*\)\s*(?:const|noexcept|override|final|volatile|&|\s)*(?:=\s*(?:0|default|delete)\s*)?(?:;|\{|:|->|$))");
-    static const std::regex prefixNoise(R"(\[\[[^\]]*\]\]|\b_\w+(?:\([^()]*\))?|\b(?:inline|static|virtual|explicit|constexpr|consteval|constinit|friend|extern)\b|template\s*<[^>]*>)");
-    static const std::regex member(R"((^|[^\w.>:])(_[a-z][A-Za-z0-9_]*)\b)");
-    static const std::regex emptyParens(R"(\(\s*\))");
-    static const std::regex privateCall(R"((^|[^\w.>:~])([a-z]\w*_)\s*\()");
     static const std::regex functionName(R"((\w+)\s*\()");
-    const bool cpp = file.getLanguage() == xstyle::Language::Cpp;
-    const std::vector<std::string>& lines = file.getLines();
-    const std::vector<std::string>& code = file.getCode();
-    const std::vector<xstyle::LineInfo>& info = file.getInfo();
-    const std::vector<xstyle::Brace>& braces = file.getBraces();
-
-    // Free functions defined in the file (static helpers name_ are called without this->), and local lambdas named name_
     static const std::regex lambdaName(R"(\b([a-z]\w*_)\s*=\s*\[)");
+    const std::vector<xstyle::Brace>& braces = file.getBraces();
     std::set<std::string> freeFunctions;
-    for (const std::string& line: code)
+
+    for (const std::string& line: file.getCode())
         for (std::sregex_iterator it(line.begin(), line.end(), lambdaName); it != std::sregex_iterator(); ++it)
             freeFunctions.insert((*it)[1].str());
     for (const xstyle::Brace& brace: braces) {
@@ -78,83 +69,124 @@ _hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& 
             break;
         }
     }
+    return freeFunctions;
+}
 
-    for (std::size_t i = 0; i < code.size(); ++i) {
+// f() -> f(void) for declarations / definitions (constructors, destructors, operators and calls excepted)
+_hot static void void_param_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
+{
+    static const std::regex emptyParams(R"(\(\s*\)\s*(?:const|noexcept|override|final|volatile|&|\s)*(?:=\s*(?:0|default|delete)\s*)?(?:;|\{|:|->|$))");
+    static const std::regex prefixNoise(R"(\[\[[^\]]*\]\]|\b_\w+(?:\([^()]*\))?|\b(?:inline|static|virtual|explicit|constexpr|consteval|constinit|friend|extern)\b|template\s*<[^>]*>)");
+    static const std::regex emptyParens(R"(\(\s*\))");
+    const std::string& line = file.getCode()[i];
+    std::smatch match;
+
+    if (!std::regex_search(line, emptyParens) || !std::regex_search(line, match, emptyParams)) return;
+    // Name: the qualified identifier right before the parentheses
+    const std::size_t open = xstyle::start_of(match);
+    std::size_t start = open;
+    while (start > 0 && xstyle::is_space(line[start - 1])) --start;
+    const std::size_t nameEnd = start;
+    while (start > 0 && (xstyle::is_word(line[start - 1]) || line[start - 1] == ':' || line[start - 1] == '~')) --start;
+    const std::string prefix = xstyle::trim(std::regex_replace(line.substr(0, start), prefixNoise, " "));
+    const std::string name = line.substr(start, nameEnd - start);
+    const std::size_t scope = name.rfind("::");
+    const std::string last = scope == std::string::npos ? name : name.substr(scope + 2);
+    const std::string outer = scope == std::string::npos ? "" : name.substr(0, scope);
+    const std::string owner = outer.substr(outer.rfind(':') + 1); // npos + 1 = 0: no :: left
+    const bool typeLike = !prefix.empty() && (xstyle::is_word(prefix.back()) || prefix.back() == '>' || prefix.back() == '*' || prefix.back() == '&')
+        && !prefix.ends_with("->") && !prefix.ends_with(".") && prefix.find('{') == std::string::npos
+        && prefix.find('=') == std::string::npos && prefix.find('(') == std::string::npos && !prefix.ends_with("return") && !prefix.ends_with("new")
+        && !prefix.ends_with("else") && !prefix.ends_with("throw") && !prefix.ends_with("delete") && !prefix.ends_with("case");
+    if (name.empty() || !typeLike || last.starts_with("~") || last == owner || name.find("operator") != std::string::npos) return;
+    issues.add(file, i, open, "CPP-VOID-PARAM", "Empty parameter list of " + name, "",
+        xstyle::check::replace_line(i, file.getLines()[i].substr(0, open + 1) + "void" + file.getLines()[i].substr(line.find(')', open))));
+}
+
+// The code of a line in a member function body
+struct Segment {
+    std::size_t start;
+    std::size_t end;
+    bool member; // the body is a member function (calls of name_() need this-> too)
+};
+
+// The bodies started on a previous line, then the bodies opened on this line
+_hot static std::vector<Segment> segments_(const xstyle::SourceFile& file, const std::size_t i)
+{
+    const std::vector<xstyle::Brace>& braces = file.getBraces();
+    const bool inFunction = file.getInfo()[i].inFunction;
+    const std::size_t size = file.getCode()[i].size();
+    std::vector<Segment> segments;
+    bool isStatic = false;
+    std::size_t function = NO_INDEX;
+
+    if (inFunction && in_function_(file, i, isStatic, function) && !isStatic) segments.push_back({0, size, member_function_(file, function)});
+    for (std::size_t b = 0; b < braces.size() && !inFunction; ++b) {
+        if (braces[b].openLine != i || braces[b].kind != xstyle::Scope::Function || braces[b].isStatic) continue;
+        segments.push_back({braces[b].openColumn + 1, braces[b].closeLine == i ? braces[b].closeColumn : size, member_function_(file, b)});
+    }
+    return segments;
+}
+
+// Columns of the members (_name) and of the calls of private methods (name_()) of a segment
+_hot static void accesses_(const std::string& line, const Segment& part, const xstyle::ProjectInfo& project, const std::set<std::string>& freeFunctions,
+    std::set<std::size_t>& positions)
+{
+    static const std::regex member(R"((^|[^\w.>:])(_[a-z][A-Za-z0-9_]*)\b)");
+    static const std::regex privateCall(R"((^|[^\w.>:~])([a-z]\w*_)\s*\()");
+    const std::string segment = std::string(part.start, ' ') + line.substr(part.start, part.end - part.start);
+
+    if (segment.find('_') == std::string::npos) return;
+    for (std::sregex_iterator it(segment.begin(), segment.end(), member); it != std::sregex_iterator(); ++it) {
+        const std::size_t pos = xstyle::start_of(*it, 2);
+        std::size_t next = pos + xstyle::length_of(*it, 2);
+        while (next < line.size() && xstyle::is_space(line[next])) ++next;
+        if ((next < line.size() && line[next] == '(') || project.attributeMacros.contains((*it)[2].str())) continue; // attribute macro
+        positions.insert(pos);
+    }
+    if (!part.member) return;
+    for (std::sregex_iterator it(segment.begin(), segment.end(), privateCall); it != std::sregex_iterator(); ++it)
+        if (!freeFunctions.contains((*it)[2].str()) && !project.helpers.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str()))
+            positions.insert(xstyle::start_of(*it, 2));
+}
+
+// this-> on every member access
+_hot static void this_access_(const xstyle::SourceFile& file, const std::size_t i, const xstyle::ProjectInfo& project, const std::set<std::string>& freeFunctions,
+    xstyle::check::Issues& issues)
+{
+    // SLOT() / SIGNAL() of Qt stringify their argument: this-> inside would name another method
+    static const std::regex stringified(R"(\b(?:SIGNAL|SLOT)\s*\()");
+    const std::string& line = file.getCode()[i];
+    std::set<std::size_t> positions;
+
+    for (const Segment& segment: segments_(file, i))
+        accesses_(line, segment, project, freeFunctions, positions);
+    for (std::sregex_iterator it(line.begin(), line.end(), stringified); it != std::sregex_iterator(); ++it) {
+        const std::size_t from = xstyle::start_of(*it, 0);
+        std::size_t end = from + xstyle::length_of(*it, 0);
+        for (int depth = 1; end < line.size() && depth > 0; ++end) {
+            if (line[end] == '(') ++depth;
+            else if (line[end] == ')') --depth;
+        }
+        std::erase_if(positions, [from, end](const std::size_t pos) {return pos >= from && pos < end;});
+    }
+    std::string fixed = file.getLines()[i];
+    for (std::set<std::size_t>::const_reverse_iterator it = positions.rbegin(); it != positions.rend(); ++it)
+        fixed.insert(*it, "this->");
+    if (!positions.empty())
+        issues.add(file, i, *positions.begin(), "CPP-THIS", "Member accessed without this->", "", xstyle::check::replace_line(i, fixed));
+}
+
+_hot void functions_(const xstyle::SourceFile& file, const xstyle::ProjectInfo& project, xstyle::check::Issues& issues)
+{
+    const bool cpp = file.getLanguage() == xstyle::Language::Cpp;
+    const std::vector<xstyle::LineInfo>& info = file.getInfo();
+    const std::set<std::string> freeFunctions = free_functions_(file, project);
+
+    for (std::size_t i = 0; i < file.getCode().size(); ++i) {
         if (info[i].preprocessor) continue;
-        const std::string& line = code[i];
-        std::smatch match;
-
-        // f() -> f(void) for declarations / definitions (constructors, destructors, operators and calls excepted)
-        if (!info[i].inFunction && info[i].parenDepth == 0 && std::regex_search(line, emptyParens) && std::regex_search(line, match, emptyParams)) {
-            // Name: the qualified identifier right before the parentheses
-            const std::size_t open = xstyle::start_of(match);
-            std::size_t start = open;
-            while (start > 0 && xstyle::is_space(line[start - 1])) --start;
-            const std::size_t nameEnd = start;
-            while (start > 0 && (xstyle::is_word(line[start - 1]) || line[start - 1] == ':' || line[start - 1] == '~')) --start;
-            const std::string prefix = xstyle::trim(std::regex_replace(line.substr(0, start), prefixNoise, " "));
-            const std::string name = line.substr(start, nameEnd - start);
-            const std::size_t scope = name.rfind("::");
-            const std::string last = scope == std::string::npos ? name : name.substr(scope + 2);
-            const std::string outer = scope == std::string::npos ? "" : name.substr(0, scope);
-            const std::string owner = outer.substr(outer.rfind(':') + 1); // npos + 1 = 0: no :: left
-            const bool typeLike = !prefix.empty() && (xstyle::is_word(prefix.back()) || prefix.back() == '>' || prefix.back() == '*' || prefix.back() == '&')
-                && !prefix.ends_with("->") && !prefix.ends_with(".") && prefix.find('{') == std::string::npos
-                && prefix.find('=') == std::string::npos && prefix.find('(') == std::string::npos && !prefix.ends_with("return") && !prefix.ends_with("new")
-                && !prefix.ends_with("else") && !prefix.ends_with("throw") && !prefix.ends_with("delete") && !prefix.ends_with("case");
-            if (!name.empty() && typeLike && !last.starts_with("~") && last != owner && name.find("operator") == std::string::npos) {
-                issues.add(file, i, open, "CPP-VOID-PARAM", "Empty parameter list of " + name, "",
-                    xstyle::check::replace_line(i, lines[i].substr(0, open + 1) + "void" + lines[i].substr(line.find(')', open))));
-            }
-        }
-
-        // this-> on every member access: the bodies started on a previous line, then the bodies opened on this line
-        if (!cpp) continue;
-        std::vector<std::pair<std::size_t, std::size_t>> segments; // <start, end> of the code in a member function body
-        std::vector<bool> members; // the body is a member function (calls of name_() need this-> too)
-        bool isStatic = false;
-        std::size_t function = NO_INDEX;
-        if (info[i].inFunction && in_function_(file, i, isStatic, function) && !isStatic) {
-            segments.push_back({0, line.size()});
-            members.push_back(member_function_(file, function));
-        }
-        for (std::size_t b = 0; b < braces.size() && !info[i].inFunction; ++b) {
-            if (braces[b].openLine != i || braces[b].kind != xstyle::Scope::Function || braces[b].isStatic) continue;
-            segments.push_back({braces[b].openColumn + 1, braces[b].closeLine == i ? braces[b].closeColumn : line.size()});
-            members.push_back(member_function_(file, b));
-        }
-        std::set<std::size_t> positions;
-        for (std::size_t s = 0; s < segments.size(); ++s) {
-            const std::string segment = std::string(segments[s].first, ' ') + line.substr(segments[s].first, segments[s].second - segments[s].first);
-            if (segment.find('_') == std::string::npos) continue;
-            for (std::sregex_iterator it(segment.begin(), segment.end(), member); it != std::sregex_iterator(); ++it) {
-                const std::size_t pos = xstyle::start_of(*it, 2);
-                std::size_t next = pos + xstyle::length_of(*it, 2);
-                while (next < line.size() && xstyle::is_space(line[next])) ++next;
-                if ((next < line.size() && line[next] == '(') || project.attributeMacros.contains((*it)[2].str())) continue; // attribute macro
-                positions.insert(pos);
-            }
-            if (!members[s]) continue;
-            for (std::sregex_iterator it(segment.begin(), segment.end(), privateCall); it != std::sregex_iterator(); ++it)
-                if (!freeFunctions.contains((*it)[2].str()) && !project.helpers.contains((*it)[2].str()) && !project.attributeMacros.contains((*it)[2].str()))
-                    positions.insert(xstyle::start_of(*it, 2));
-        }
-        // SLOT() / SIGNAL() of Qt stringify their argument: this-> inside would name another method
-        static const std::regex stringified(R"(\b(?:SIGNAL|SLOT)\s*\()");
-        for (std::sregex_iterator it(line.begin(), line.end(), stringified); it != std::sregex_iterator(); ++it) {
-            const std::size_t from = xstyle::start_of(*it, 0);
-            std::size_t end = from + xstyle::length_of(*it, 0);
-            for (int depth = 1; end < line.size() && depth > 0; ++end) {
-                if (line[end] == '(') ++depth;
-                else if (line[end] == ')') --depth;
-            }
-            std::erase_if(positions, [from, end](const std::size_t pos) {return pos >= from && pos < end;});
-        }
-        std::string fixed = lines[i];
-        for (std::set<std::size_t>::const_reverse_iterator it = positions.rbegin(); it != positions.rend(); ++it)
-            fixed.insert(*it, "this->");
-        if (!positions.empty())
-            issues.add(file, i, *positions.begin(), "CPP-THIS", "Member accessed without this->", "", xstyle::check::replace_line(i, fixed));
+        if (!info[i].inFunction && info[i].parenDepth == 0) void_param_(file, i, issues);
+        if (cpp) this_access_(file, i, project, freeFunctions, issues);
     }
 }
 

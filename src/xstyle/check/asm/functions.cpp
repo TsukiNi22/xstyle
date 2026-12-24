@@ -121,14 +121,161 @@ _hot void unreachable_(const xstyle::SourceFile& file, const std::vector<AsmLine
     }
 }
 
+// What the instructions of a function use
+struct FunctionUse {
+    std::set<std::string> written;
+    std::set<std::string> inputs; // registers read before written
+    std::size_t framePush = NO_INDEX; // push rbp / enter
+    bool stack = false; // another push / pop, rsp changed, [rbp / [rsp], a call
+};
+
+_hot static void inputs_(const AsmLine& line, const std::string& destination, FunctionUse& use) // the registers an instruction reads
+{
+    static const std::unordered_set<std::string> writeOnly = {"mov", "movzx", "movsx", "movsxd", "movabs", "lea", "pop"};
+    const std::string& m = line.mnemonic;
+    const std::vector<std::string>& ops = line.operands;
+    const bool zeroing = (m == "xor" || m == "sub") && ops.size() == 2 && destination != "" && destination == family_(ops[1]);
+
+    for (std::size_t o = 0; o < ops.size() && !zeroing; ++o) { // xor rax, rax: written, not read
+        if (o == 0 && !destination.empty() && (writeOnly.contains(m) || m.starts_with("set"))) continue; // written, not read
+        for (const std::string& reg: registers_in_(ops[o]))
+            if (!use.written.contains(reg) && reg != "rsp" && reg != "rbp") use.inputs.insert(reg);
+    }
+    if ((m == "mul" || m == "div" || m == "idiv" || m == "cdq" || m == "cqo" || m == "cdqe" || (m == "imul" && ops.size() == 1)) && !use.written.contains("rax")) use.inputs.insert("rax");
+}
+
+_hot static void stack_use_(const AsmLine& line, const std::size_t i, const std::string& destination, FunctionUse& use)
+{
+    const std::string& m = line.mnemonic;
+    const std::vector<std::string>& ops = line.operands;
+
+    if (m == "push" && ops.size() == 1 && !family_(ops[0]).empty()) {
+        if (family_(ops[0]) == "rbp" && use.framePush == NO_INDEX) use.framePush = i;
+        else use.stack = true;
+    }
+    if (m == "enter" && use.framePush == NO_INDEX) use.framePush = i; // push rbp / mov rbp, rsp / sub rsp, N
+    if ((m == "pop" && (ops.empty() || family_(ops[0]) != "rbp")) || m == "call" || m == "enter") use.stack = true;
+    if ((m == "sub" || m == "add" || m == "and") && destination == "rsp") use.stack = true;
+    for (const std::string& op: ops)
+        for (const std::string& reg: registers_in_(op))
+            if (op.find('[') != std::string::npos && (reg == "rsp" || reg == "rbp")) use.stack = true; // [rbp + 8], [esp]
+}
+
+_hot _nodiscard static bool read_only_(const std::string& mnemonic) // does not write its first operand
+{
+    static const std::unordered_set<std::string> readOnly = {"cmp", "test", "push", "bt", "call", "jmp"};
+    return readOnly.contains(mnemonic);
+}
+
+_hot static void outputs_(const AsmLine& line, const std::string& destination, FunctionUse& use) // the registers an instruction writes
+{
+    const std::string& m = line.mnemonic;
+    const std::vector<std::string>& ops = line.operands;
+    std::vector<std::string> outputs;
+
+    if (!destination.empty() && !read_only_(m) && !jump_(m)) outputs.push_back(destination);
+    if (m == "xchg" && ops.size() == 2 && !family_(ops[1]).empty()) outputs.push_back(family_(ops[1]));
+    if (m == "mul" || m == "div" || m == "idiv" || m == "cqo" || m == "cdq" || (m == "imul" && ops.size() == 1)) outputs.insert(outputs.end(), {"rax", "rdx"});
+    if (m == "call" || m == "syscall") outputs.insert(outputs.end(), {"rax", "rcx", "r11"});
+    use.written.insert(outputs.begin(), outputs.end());
+}
+
+// Registers read before written (its inputs), stack use
+_hot static FunctionUse function_use_(const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body)
+{
+    FunctionUse use;
+
+    for (const std::size_t i: body) {
+        const AsmLine& line = lines[i];
+        const std::string destination = line.operands.empty() ? "" : family_(line.operands[0]);
+        inputs_(line, destination, use);
+        stack_use_(line, i, destination, use);
+        outputs_(line, destination, use);
+    }
+    return use;
+}
+
+// A pop rbp / leave without push rbp
+_hot static void frame_without_push_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body,
+    const AsmFunction& function, xstyle::check::Issues& issues)
+{
+    bool restoredFrame = false;
+
+    for (const std::size_t i: body) {
+        const std::string& m = lines[i].mnemonic;
+        if (m == "leave" || (m == "pop" && !lines[i].operands.empty() && family_(lines[i].operands[0]) == "rbp")) restoredFrame = true;
+    }
+    if (!restoredFrame) return;
+    for (const std::size_t i: body)
+        if (lines[i].mnemonic == "leave" || lines[i].mnemonic == "pop") {
+            if (lines[i].mnemonic == "pop" && family_(lines[i].operands.empty() ? "" : lines[i].operands[0]) != "rbp") continue;
+            issues.add(file, i, lines[i].mnemonicColumn, "ASM-FRAME", lines[i].mnemonic + " of rbp without its push rbp in " + function.name,
+                "push rbp / mov rbp, rsp at the start, or remove it");
+            break;
+        }
+}
+
+// A frame: pop rbp / leave before each ret, a frame not needed
+_hot static void frame_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body, const AsmFunction& function,
+    const FunctionUse& use, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
+{
+    const std::size_t framePush = use.framePush;
+
+    for (std::size_t b = 0; b < body.size(); ++b) {
+        if (!lines[body[b]].mnemonic.starts_with("ret") || restored.contains(body[b])) continue;
+        bool found = false;
+        for (std::size_t k = b; k-- > 0;) {
+            const AsmLine& previous = lines[body[k]];
+            if (body[k] == framePush || terminal_(previous.mnemonic)) break;
+            if (previous.mnemonic == "leave" || (previous.mnemonic == "pop" && !previous.operands.empty() && family_(previous.operands[0]) == "rbp")) {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            issues.add(file, body[b], lines[body[b]].mnemonicColumn, "ASM-FRAME", "ret without pop rbp / leave (rbp pushed line " + std::to_string(framePush + 1) + ")",
+                "pop rbp (or leave) before the ret");
+    }
+    if (!use.stack)
+        issues.add(file, framePush, lines[framePush].mnemonicColumn, "ASM-FRAME-UNUSED", "Stack frame of " + function.name + " not needed (no other push / pop, no call, rsp and [rbp] unused)",
+            "remove push rbp / mov rbp, rsp and its pop rbp");
+}
+
+_hot _nodiscard static bool returns_value_(const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body) // rax set before a ret
+{
+    for (std::size_t b = 0; b < body.size(); ++b) {
+        if (!lines[body[b]].mnemonic.starts_with("ret")) continue;
+        for (std::size_t k = b; k-- > 0;) {
+            const AsmLine& previous = lines[body[k]];
+            if (terminal_(previous.mnemonic) || jump_(previous.mnemonic)) break;
+            if (previous.mnemonic == "call" || previous.mnemonic == "syscall" || (!previous.operands.empty() && family_(previous.operands[0]) == "rax"
+                && !read_only_(previous.mnemonic)))
+                return true;
+        }
+    }
+    return false;
+}
+
+// Its registers on the line of its label: ; in: rdi, rsi | out: rax
+_hot static void registers_comment_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body,
+    const AsmFunction& function, const std::set<std::string>& inputs, xstyle::check::Issues& issues)
+{
+    if (lines[function.start].comment) return;
+    const bool output = returns_value_(lines, body);
+    std::string in;
+
+    for (const std::string& reg: {"rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbx", "r10", "r11", "r12", "r13", "r14", "r15"})
+        if (inputs.contains(reg)) in += (in.empty() ? "" : ", ") + std::string(reg);
+    const std::string comment = "; in: " + (in.empty() ? std::string("-") : in) + " | out: " + (output ? "rax" : "-");
+    xstyle::Fix fix = xstyle::check::replace_line(function.start, file.getLines()[function.start].substr(0, lines[function.start].codeEnd) + " " + comment);
+    fix.unsafe = true; // registers guessed from the code: check them
+    issues.add(file, function.start, lines[function.start].labelColumn, "ASM-REG-COMMENT", "Function " + function.name + " without the comment of its registers", "", fix);
+}
+
 /* checks: functions */
 _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<AsmFunction>& functions, const Constants& constants,
     const std::unordered_set<std::string>& noreturn, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
 {
-    static const std::unordered_set<std::string> writeOnly = {"mov", "movzx", "movsx", "movsxd", "movabs", "lea", "pop"};
-    static const std::unordered_set<std::string> readOnly = {"cmp", "test", "push", "bt", "call", "jmp"};
-    const std::vector<std::string>& text = file.getLines();
-
     for (std::size_t f = 0; f < functions.size(); ++f) {
         const AsmFunction& function = functions[f];
         std::vector<std::size_t> body; // its instruction lines (not the ones of a macro defined in it)
@@ -136,78 +283,10 @@ _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>&
             if (!lines[i].macro && !lines[i].mnemonic.empty()) body.push_back(i);
         if (body.empty()) continue;
 
-        // Registers read before written (its inputs), stack use
-        std::set<std::string> written;
-        std::set<std::string> inputs;
-        std::size_t framePush = NO_INDEX;
-        bool stack = false; // another push / pop, rsp changed, [rbp / [rsp], a call
-        for (const std::size_t i: body) {
-            const AsmLine& line = lines[i];
-            const std::string& m = line.mnemonic;
-            const std::vector<std::string>& ops = line.operands;
-            const std::string destination = ops.empty() ? "" : family_(ops[0]);
-            const bool zeroing = (m == "xor" || m == "sub") && ops.size() == 2 && destination != "" && destination == family_(ops[1]);
-            for (std::size_t o = 0; o < ops.size() && !zeroing; ++o) { // xor rax, rax: written, not read
-                if (o == 0 && !destination.empty() && (writeOnly.contains(m) || m.starts_with("set"))) continue; // written, not read
-                for (const std::string& reg: registers_in_(ops[o]))
-                    if (!written.contains(reg) && reg != "rsp" && reg != "rbp") inputs.insert(reg);
-            }
-            if ((m == "mul" || m == "div" || m == "idiv" || m == "cdq" || m == "cqo" || m == "cdqe" || (m == "imul" && ops.size() == 1)) && !written.contains("rax")) inputs.insert("rax");
-            if (m == "push" && ops.size() == 1 && !family_(ops[0]).empty()) {
-                if (family_(ops[0]) == "rbp" && framePush == NO_INDEX) framePush = i;
-                else stack = true;
-            }
-            if (m == "enter" && framePush == NO_INDEX) framePush = i; // push rbp / mov rbp, rsp / sub rsp, N
-            if ((m == "pop" && (ops.empty() || family_(ops[0]) != "rbp")) || m == "call" || m == "enter") stack = true;
-            if ((m == "sub" || m == "add" || m == "and") && destination == "rsp") stack = true;
-            for (const std::string& op: ops)
-                for (const std::string& reg: registers_in_(op))
-                    if (op.find('[') != std::string::npos && (reg == "rsp" || reg == "rbp")) stack = true; // [rbp + 8], [esp]
-
-            // What is written
-            std::vector<std::string> outputs;
-            if (!destination.empty() && !readOnly.contains(m) && !jump_(m)) outputs.push_back(destination);
-            if (m == "xchg" && ops.size() == 2 && !family_(ops[1]).empty()) outputs.push_back(family_(ops[1]));
-            if (m == "mul" || m == "div" || m == "idiv" || m == "cqo" || m == "cdq" || (m == "imul" && ops.size() == 1)) outputs.insert(outputs.end(), {"rax", "rdx"});
-            if (m == "call" || m == "syscall") outputs.insert(outputs.end(), {"rax", "rcx", "r11"});
-            written.insert(outputs.begin(), outputs.end());
-        }
-
         // Stack frame: push rbp ... pop rbp / leave before each ret
-        bool restoredFrame = false;
-        for (const std::size_t i: body) {
-            const std::string& m = lines[i].mnemonic;
-            if (m == "leave" || (m == "pop" && !lines[i].operands.empty() && family_(lines[i].operands[0]) == "rbp")) restoredFrame = true;
-        }
-        if (framePush == NO_INDEX && restoredFrame) {
-            for (const std::size_t i: body)
-                if (lines[i].mnemonic == "leave" || lines[i].mnemonic == "pop") {
-                    if (lines[i].mnemonic == "pop" && family_(lines[i].operands.empty() ? "" : lines[i].operands[0]) != "rbp") continue;
-                    issues.add(file, i, lines[i].mnemonicColumn, "ASM-FRAME", lines[i].mnemonic + " of rbp without its push rbp in " + function.name,
-                        "push rbp / mov rbp, rsp at the start, or remove it");
-                    break;
-                }
-        }
-        if (framePush != NO_INDEX) {
-            for (std::size_t b = 0; b < body.size(); ++b) {
-                if (!lines[body[b]].mnemonic.starts_with("ret") || restored.contains(body[b])) continue;
-                bool found = false;
-                for (std::size_t k = b; k-- > 0;) {
-                    const AsmLine& previous = lines[body[k]];
-                    if (body[k] == framePush || terminal_(previous.mnemonic)) break;
-                    if (previous.mnemonic == "leave" || (previous.mnemonic == "pop" && !previous.operands.empty() && family_(previous.operands[0]) == "rbp")) {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found)
-                    issues.add(file, body[b], lines[body[b]].mnemonicColumn, "ASM-FRAME", "ret without pop rbp / leave (rbp pushed line " + std::to_string(framePush + 1) + ")",
-                        "pop rbp (or leave) before the ret");
-            }
-            if (!stack)
-                issues.add(file, framePush, lines[framePush].mnemonicColumn, "ASM-FRAME-UNUSED", "Stack frame of " + function.name + " not needed (no other push / pop, no call, rsp and [rbp] unused)",
-                    "remove push rbp / mov rbp, rsp and its pop rbp");
-        }
+        const FunctionUse use = function_use_(lines, body);
+        if (use.framePush == NO_INDEX) frame_without_push_(file, lines, body, function, issues);
+        else frame_(file, lines, body, function, use, restored, issues);
 
         // Fall through: the last instruction never continues into the next function
         const AsmLine& last = lines[body.back()];
@@ -216,28 +295,7 @@ _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>&
                 f + 1 < functions.size() && functions[f + 1].start == function.end ? "Function " + function.name + " falls through into " + functions[f + 1].name : "Function " + function.name + " ends without ret / jmp",
                 "end it with ret (or jmp / the exit syscall)");
 
-        // Its registers on the line of its label: ; in: rdi, rsi | out: rax
-        if (lines[function.start].comment) continue;
-        bool output = false;
-        for (std::size_t b = 0; b < body.size() && !output; ++b) {
-            if (!lines[body[b]].mnemonic.starts_with("ret")) continue;
-            for (std::size_t k = b; k-- > 0;) {
-                const AsmLine& previous = lines[body[k]];
-                if (terminal_(previous.mnemonic) || jump_(previous.mnemonic)) break;
-                if (previous.mnemonic == "call" || previous.mnemonic == "syscall" || (!previous.operands.empty() && family_(previous.operands[0]) == "rax"
-                    && !readOnly.contains(previous.mnemonic))) {
-                    output = true;
-                    break;
-                }
-            }
-        }
-        std::string in;
-        for (const std::string& reg: {"rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbx", "r10", "r11", "r12", "r13", "r14", "r15"})
-            if (inputs.contains(reg)) in += (in.empty() ? "" : ", ") + std::string(reg);
-        const std::string comment = "; in: " + (in.empty() ? std::string("-") : in) + " | out: " + (output ? "rax" : "-");
-        xstyle::Fix fix = xstyle::check::replace_line(function.start, text[function.start].substr(0, lines[function.start].codeEnd) + " " + comment);
-        fix.unsafe = true; // registers guessed from the code: check them
-        issues.add(file, function.start, lines[function.start].labelColumn, "ASM-REG-COMMENT", "Function " + function.name + " without the comment of its registers", "", fix);
+        registers_comment_(file, lines, body, function, use.inputs, issues);
     }
 }
 

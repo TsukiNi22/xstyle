@@ -16,16 +16,12 @@ File Description:
 #include <algorithm>
 #include <regex>
 
-/* checks */
-_hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+/* tools */
+// Banners (# + 25 =) and section order
+_hot static void section_order_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
 {
     static const std::regex bannerLine(R"(^#\s*=+\s*$)");
     static const std::regex title(R"(^#\s+(.+?)\s*$)");
-    static const std::regex glob(R"(\bfile\s*\(\s*GLOB(?:_RECURSE)?\b)");
-    static const std::regex sourceGlob(R"(\*\.(?:cpp|cc|cxx|c|hpp|h)\b)");
-    static const std::regex setSrc(R"(^\s*set\s*\(\s*SRC\b)");
-    static const std::regex compiler(R"(^\s*set\s*\(\s*CMAKE_CXX_COMPILER\b)");
-    static const std::regex project(R"(^\s*project\s*\()");
     static const std::vector<std::vector<std::string>> order = { // cmake-style section order (several names for one place)
         {"options"}, {"compilateur & standard", "compiler & standard"}, {"requirement", "requirements"}, {"warnings"}, {"sources"},
         {"plugins", "compilation parameters"}, {"special targets"}, {"release"}, {"dependencies"}, {"includes", "headers configuration"}, {"modes"},
@@ -33,12 +29,9 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
     };
     const std::string banner = "# " + std::string(25, '=');
     const std::vector<std::string>& lines = file.getLines();
-    const std::vector<std::string>& code = file.getCode();
-    if (file.getPath().filename() != "CMakeLists.txt") return;
-
-    // Banners (# + 25 =) and section order
     std::size_t rank = 0;
     std::string previous;
+
     for (std::size_t i = 0; i + 2 < lines.size(); ++i) {
         std::smatch match;
         if (!std::regex_match(lines[i], bannerLine) || !std::regex_match(lines[i + 1], match, title) || !std::regex_match(lines[i + 2], bannerLine)) continue;
@@ -59,9 +52,17 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
         }
         i += 2;
     }
+}
 
-    // The compiler is detected by project(): set after it, it is ignored
+// The compiler is detected by project(): set after it, it is ignored
+_hot static void compiler_order_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+{
+    static const std::regex compiler(R"(^\s*set\s*\(\s*CMAKE_CXX_COMPILER\b)");
+    static const std::regex project(R"(^\s*project\s*\()");
+    const std::vector<std::string>& lines = file.getLines();
+    const std::vector<std::string>& code = file.getCode();
     std::size_t projectLine = NO_INDEX;
+
     for (std::size_t i = 0; i < code.size(); ++i) {
         if (projectLine == NO_INDEX && std::regex_search(code[i], project)) projectLine = i;
         if (projectLine == NO_INDEX || i <= projectLine || !std::regex_search(code[i], compiler)) continue;
@@ -71,26 +72,48 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
         fix.unsafe = true; // the compiler really changes (it was ignored)
         issues.add(file, i, 0, "CMAKE-COMPILER-ORDER", "CMAKE_CXX_COMPILER set after project(): ignored", "", fix);
     }
+}
 
-    // Sources: explicit list, every source of src/ registered
+// The set(SRC ...) list, NO_INDEX lines if there is none
+struct SourceList {
     bool globbed = false;
-    std::size_t srcLine = NO_INDEX;
-    std::size_t srcEnd = NO_INDEX;
+    std::size_t start = NO_INDEX;
+    std::size_t end = NO_INDEX; // line of its )
+};
+
+_hot static SourceList source_list_(const xstyle::SourceFile& file, xstyle::check::Issues& issues) // globbed sources are reported on the way
+{
+    static const std::regex glob(R"(\bfile\s*\(\s*GLOB(?:_RECURSE)?\b)");
+    static const std::regex sourceGlob(R"(\*\.(?:cpp|cc|cxx|c|hpp|h)\b)");
+    static const std::regex setSrc(R"(^\s*set\s*\(\s*SRC\b)");
+    const std::vector<std::string>& lines = file.getLines();
+    const std::vector<std::string>& code = file.getCode();
+    SourceList list;
+
     for (std::size_t i = 0; i < code.size(); ++i) {
         if (std::regex_search(code[i], glob) && std::regex_search(lines[i], sourceGlob)) {
-            globbed = true;
+            list.globbed = true;
             issues.add(file, i, 0, "CMAKE-GLOB-SOURCES", "Sources globbed (a new file is only built after a re-configure)",
                 "explicit set(SRC ...) with group comments (cmake-style)");
         }
-        if (srcLine == NO_INDEX && std::regex_search(code[i], setSrc)) {
-            srcLine = i;
-            for (std::size_t j = i; j < code.size() && srcEnd == NO_INDEX; ++j)
-                if (code[j].find(')') != std::string::npos) srcEnd = j;
+        if (list.start == NO_INDEX && std::regex_search(code[i], setSrc)) {
+            list.start = i;
+            for (std::size_t j = i; j < code.size() && list.end == NO_INDEX; ++j)
+                if (code[j].find(')') != std::string::npos) list.end = j;
         }
     }
+    return list;
+}
+
+// Every source of src/ registered in the list
+_hot static void unregistered_(const xstyle::SourceFile& file, const SourceList& list, xstyle::check::Issues& issues)
+{
+    const std::vector<std::string>& lines = file.getLines();
+    const std::vector<std::string>& code = file.getCode();
     const std::filesystem::path dir = file.getPath().parent_path();
     std::error_code error;
-    if (globbed || srcLine == NO_INDEX || srcEnd == NO_INDEX || !std::filesystem::is_directory(dir / "src", error)) return;
+
+    if (list.globbed || list.start == NO_INDEX || list.end == NO_INDEX || !std::filesystem::is_directory(dir / "src", error)) return;
     std::string content;
     for (const std::string& line: lines)
         content += line + "\n";
@@ -104,16 +127,26 @@ _hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Is
     std::sort(unregistered.begin(), unregistered.end());
     for (const std::string& source: unregistered) {
         // Added at the end of the list (the group comment is for the user): it changes the build, --force
-        const std::string closing = lines[srcEnd];
-        const std::size_t paren = code[srcEnd].find(')');
+        const std::string closing = lines[list.end];
+        const std::size_t paren = code[list.end].find(')');
         std::vector<std::string> fixed;
-        if (xstyle::is_blank(code[srcEnd].substr(0, paren))) {
+        if (xstyle::is_blank(code[list.end].substr(0, paren))) {
             fixed = {"    " + source, closing};
         } else {
             fixed = {closing.substr(0, paren), "    " + source, closing.substr(paren)};
         }
-        xstyle::Fix fix = xstyle::check::replace_lines(srcEnd, 1, fixed);
+        xstyle::Fix fix = xstyle::check::replace_lines(list.end, 1, fixed);
         fix.unsafe = true;
-        issues.add(file, srcLine, 0, "CMAKE-UNREGISTERED", source + " is not in set(SRC ...)", "", fix);
+        issues.add(file, list.start, 0, "CMAKE-UNREGISTERED", source + " is not in set(SRC ...)", "", fix);
     }
+}
+
+/* checks */
+_hot void xstyle::check::cmake(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+{
+    if (file.getPath().filename() != "CMakeLists.txt") return;
+
+    section_order_(file, issues);
+    compiler_order_(file, issues);
+    unregistered_(file, source_list_(file, issues), issues);
 }

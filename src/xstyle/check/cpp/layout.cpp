@@ -68,137 +68,179 @@ _hot void braces_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
     }
 }
 
-_hot void spacing_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+// if( -> if (
+_hot static void keyword_space_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
 {
     static const std::regex keyword(R"(\b(if|for|while|switch|catch)\()");
+    const std::string& line = file.getCode()[i];
+    std::smatch match;
+
+    if (!std::regex_search(line, match, keyword)) return;
+    std::string fixed = file.getLines()[i];
+    std::vector<std::size_t> positions;
+    for (std::sregex_iterator it(line.begin(), line.end(), keyword); it != std::sregex_iterator(); ++it)
+        positions.push_back(xstyle::end_of(*it, 1));
+    for (std::size_t p = positions.size(); p > 0; --p)
+        fixed.insert(positions[p - 1], " ");
+    issues.add(file, i, xstyle::start_of(match), "CPP-KEYWORD-SPACE", "No space after " + match[1].str(), "",
+        xstyle::check::replace_line(i, fixed));
+}
+
+// if ( x ) -> if (x)
+_hot static void paren_space_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
+{
     static const std::regex keywordParen(R"(\b(if|for|while|switch|catch)\s*\()");
+    const std::string& line = file.getCode()[i];
+    const std::string& raw = file.getLines()[i];
+
+    for (std::sregex_iterator it(line.begin(), line.end(), keywordParen); it != std::sregex_iterator(); ++it) {
+        const std::size_t open = static_cast<std::size_t>(it->position(0) + it->length(0) - 1);
+        const std::size_t close = matching_(line, open);
+        if (close == std::string::npos || close == open + 1) continue;
+        const bool spaceOpen = line[open + 1] == ' ';
+        const bool spaceClose = line[close - 1] == ' ' && line[close - 2] != ';';
+        if ((!spaceOpen && !spaceClose) || xstyle::is_blank(line.substr(open + 1, close - open - 1))) continue;
+        std::string inner = raw.substr(open + 1, close - open - 1);
+        inner = xstyle::trim(inner);
+        issues.add(file, i, open, "CPP-PAREN-SPACE", "Space inside the parentheses of " + (*it)[1].str(), "",
+            xstyle::check::replace_line(i, raw.substr(0, open + 1) + inner + raw.substr(close)));
+        break;
+    }
+}
+
+// for (T x : list) -> for (T x: list)
+_hot static void range_colon_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
+{
     static const std::regex forHead(R"(\bfor\s*\()");
+    const std::string& line = file.getCode()[i];
+    std::smatch match;
+
+    if (line.find("for") == std::string::npos || !std::regex_search(line, match, forHead)) return;
+    const std::size_t open = static_cast<std::size_t>(match.position(0) + match.length(0) - 1);
+    const std::size_t close = matching_(line, open);
+    int depth = 0;
+    for (std::size_t j = open + 1; j < close && close != std::string::npos; ++j) {
+        if (line[j] == '(' || line[j] == '[' || line[j] == '{' || line[j] == '<') ++depth;
+        if (line[j] == ')' || line[j] == ']' || line[j] == '}' || line[j] == '>') --depth;
+        if (line[j] == ';') break;
+        if (depth != 0 || line[j] != ':' || line[j + 1] == ':' || line[j - 1] == ':' || line[j - 1] != ' ') continue;
+        std::size_t start = j;
+        while (start > open + 1 && line[start - 1] == ' ') --start;
+        issues.add(file, i, start, "CPP-COLON-SPACE", "Space before the ':' of the range-for", "",
+            xstyle::check::replace_line(i, file.getLines()[i].substr(0, start) + file.getLines()[i].substr(j)));
+        break;
+    }
+}
+
+// class A : public B -> class A: public B
+_hot static void base_colon_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
+{
     static const std::regex inheritance(R"(\b(?:class|struct|enum\s+class|enum\s+struct|enum)\s+(?:_\w+(?:\([^)]*\))?\s+)*\w+(?:\s+final)?(\s+):(?!:))");
+    const std::string& line = file.getCode()[i];
+    const std::string& raw = file.getLines()[i];
+    std::smatch match;
+
+    if (line.find(':') == std::string::npos || !std::regex_search(line, match, inheritance)) return;
+    const std::size_t start = xstyle::start_of(match, 1);
+    issues.add(file, i, start, "CPP-COLON-SPACE", "Space before the ':' of the base", "",
+        xstyle::check::replace_line(i, raw.substr(0, start) + raw.substr(start + xstyle::length_of(match, 1))));
+}
+
+// A & / * glued to the name of a declaration
+struct Glued {
+    std::size_t spaces; // first space before the symbol
+    std::size_t symbol;
+    std::size_t length; // length of the symbol (& / && / * / **)
+};
+
+_hot _nodiscard static std::size_t type_start_(const std::string& line, const std::size_t typeEnd) // start of the type ending there, npos when not a type
+{
     static const std::unordered_set<std::string> types = {"int", "char", "bool", "void", "float", "double", "long", "short", "unsigned", "signed", "auto", "size_t",
         "wchar_t", "char8_t", "char16_t", "char32_t", "const", "ssize_t"};
-    static const std::unordered_set<std::string> qualifiers = {"const", "static", "inline", "constexpr", "volatile", "mutable", "extern", "unsigned", "signed",
-        "typename", "struct", "class", "virtual", "explicit", "long", "short", "friend", "register", "thread_local"};
     static const std::unordered_set<std::string> keywords = {"return", "case", "throw", "delete", "else", "co_return", "co_yield", "sizeof", "new", "and", "or", "not",
         "operator", "goto", "typeid", "decltype"};
+    std::size_t typeStart = typeEnd;
+
+    if (line[typeEnd - 1] == '>') {
+        // Template type: back to the matching '<' then its name
+        int depth = 0;
+        bool opened = false;
+        while (typeStart > 0 && !opened) {
+            --typeStart;
+            if (line[typeStart] == '>') ++depth;
+            if (line[typeStart] == '<' && --depth == 0) opened = true;
+        }
+        if (!opened) return std::string::npos;
+        while (typeStart > 0 && (xstyle::is_word(line[typeStart - 1]) || line[typeStart - 1] == ':')) --typeStart;
+        return typeStart;
+    }
+    while (typeStart > 0 && (xstyle::is_word(line[typeStart - 1]) || line[typeStart - 1] == ':')) --typeStart;
+    const std::string type = line.substr(typeStart, typeEnd - typeStart);
+    const std::string last = type.substr(type.rfind(':') == std::string::npos ? 0 : type.rfind(':') + 1);
+    if (last.empty() || keywords.contains(last)) return std::string::npos;
+    const bool typeLike = types.contains(last) || type.find("::") != std::string::npos || std::isupper(static_cast<unsigned char>(last[0])) || last.ends_with("_t");
+    return typeLike ? typeStart : std::string::npos;
+}
+
+_hot _nodiscard static bool declaration_start_(const std::string& line, const std::size_t typeStart) // what is before the type starts a declaration
+{
+    static const std::unordered_set<std::string> qualifiers = {"const", "static", "inline", "constexpr", "volatile", "mutable", "extern", "unsigned", "signed",
+        "typename", "struct", "class", "virtual", "explicit", "long", "short", "friend", "register", "thread_local"};
+    std::size_t k = typeStart;
+
+    while (k > 0 && xstyle::is_space(line[k - 1])) --k;
+    const char previous = k == 0 ? '\0' : line[k - 1];
+    const std::string word = previous_word_(line, k);
+    return previous == '\0' || previous == '(' || previous == ',' || previous == '{' || previous == ';' || previous == '}'
+        || previous == '<' || (xstyle::is_word(previous) && (qualifiers.contains(word) || word.starts_with("_")));
+}
+
+// Type &name -> Type& name (declarations only): every & / * after a space and glued to an identifier
+_hot static void pointer_space_(const xstyle::SourceFile& file, const std::size_t i, xstyle::check::Issues& issues)
+{
+    const std::string& line = file.getCode()[i];
+    std::vector<Glued> found;
+
+    for (std::size_t j = line.find_first_of("&*"); j != std::string::npos; j = line.find_first_of("&*", j + 1)) {
+        std::size_t length = 1;
+        while (j + length < line.size() && line[j + length] == line[j] && length < 2) ++length;
+        const std::size_t next = j + length;
+        if (j == 0 || !xstyle::is_space(line[j - 1]) || next >= line.size() || !(std::isalpha(static_cast<unsigned char>(line[next])) || line[next] == '_')) {
+            j = next - 1;
+            continue;
+        }
+        std::size_t typeEnd = j;
+        while (typeEnd > 0 && xstyle::is_space(line[typeEnd - 1])) --typeEnd;
+        if (typeEnd == 0) continue;
+        const std::size_t typeStart = type_start_(line, typeEnd);
+        if (typeStart == std::string::npos || !declaration_start_(line, typeStart)) continue;
+        found.push_back({typeEnd, j, length});
+        j = next - 1;
+    }
+    std::string fixed = file.getLines()[i];
+    for (std::size_t f = found.size(); f > 0; --f)
+        fixed.replace(found[f - 1].spaces, found[f - 1].symbol + found[f - 1].length - found[f - 1].spaces, line.substr(found[f - 1].symbol, found[f - 1].length) + " ");
+    if (!found.empty())
+        issues.add(file, i, found[0].symbol, "CPP-PTR-REF", "& / * glued to the name instead of the type", "", xstyle::check::replace_line(i, fixed));
+}
+
+_hot void spacing_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+{
     const bool cpp = file.getLanguage() == xstyle::Language::Cpp;
-    const std::vector<std::string>& lines = file.getLines();
     const std::vector<std::string>& code = file.getCode();
     const std::vector<xstyle::LineInfo>& info = file.getInfo();
 
     for (std::size_t i = 0; i < code.size(); ++i) {
         if (info[i].preprocessor) continue;
-        const std::string& line = code[i];
-        std::smatch match;
-
-        const bool parenthesis = line.find('(') != std::string::npos;
-
-        // if( -> if (
-        if (parenthesis && std::regex_search(line, match, keyword)) {
-            std::string fixed = lines[i];
-            std::vector<std::size_t> positions;
-            for (std::sregex_iterator it(line.begin(), line.end(), keyword); it != std::sregex_iterator(); ++it)
-                positions.push_back(xstyle::end_of(*it, 1));
-            for (std::size_t p = positions.size(); p > 0; --p)
-                fixed.insert(positions[p - 1], " ");
-            issues.add(file, i, xstyle::start_of(match), "CPP-KEYWORD-SPACE", "No space after " + match[1].str(), "",
-                xstyle::check::replace_line(i, fixed));
+        if (code[i].find('(') != std::string::npos) {
+            keyword_space_(file, i, issues);
+            paren_space_(file, i, issues);
         }
-
-        // if ( x ) -> if (x)
-        for (std::sregex_iterator it(line.begin(), parenthesis ? line.end() : line.begin(), keywordParen); it != std::sregex_iterator(); ++it) {
-            const std::size_t open = static_cast<std::size_t>(it->position(0) + it->length(0) - 1);
-            const std::size_t close = matching_(line, open);
-            if (close == std::string::npos || close == open + 1) continue;
-            const bool spaceOpen = line[open + 1] == ' ';
-            const bool spaceClose = line[close - 1] == ' ' && line[close - 2] != ';';
-            if ((!spaceOpen && !spaceClose) || xstyle::is_blank(line.substr(open + 1, close - open - 1))) continue;
-            std::string inner = lines[i].substr(open + 1, close - open - 1);
-            inner = xstyle::trim(inner);
-            issues.add(file, i, open, "CPP-PAREN-SPACE", "Space inside the parentheses of " + (*it)[1].str(), "",
-                xstyle::check::replace_line(i, lines[i].substr(0, open + 1) + inner + lines[i].substr(close)));
-            break;
+        if (cpp) {
+            range_colon_(file, i, issues);
+            base_colon_(file, i, issues);
         }
-        // for (T x : list) -> for (T x: list)
-        if (cpp && line.find("for") != std::string::npos && std::regex_search(line, match, forHead)) {
-            const std::size_t open = static_cast<std::size_t>(match.position(0) + match.length(0) - 1);
-            const std::size_t close = matching_(line, open);
-            int depth = 0;
-            for (std::size_t j = open + 1; j < close && close != std::string::npos; ++j) {
-                if (line[j] == '(' || line[j] == '[' || line[j] == '{' || line[j] == '<') ++depth;
-                if (line[j] == ')' || line[j] == ']' || line[j] == '}' || line[j] == '>') --depth;
-                if (line[j] == ';') break;
-                if (depth != 0 || line[j] != ':' || line[j + 1] == ':' || line[j - 1] == ':' || line[j - 1] != ' ') continue;
-                std::size_t start = j;
-                while (start > open + 1 && line[start - 1] == ' ') --start;
-                issues.add(file, i, start, "CPP-COLON-SPACE", "Space before the ':' of the range-for", "",
-                    xstyle::check::replace_line(i, lines[i].substr(0, start) + lines[i].substr(j)));
-                break;
-            }
-        }
-
-        // class A : public B -> class A: public B
-        if (cpp && line.find(':') != std::string::npos && std::regex_search(line, match, inheritance)) {
-            const std::size_t start = xstyle::start_of(match, 1);
-            issues.add(file, i, start, "CPP-COLON-SPACE", "Space before the ':' of the base", "",
-                xstyle::check::replace_line(i, lines[i].substr(0, start) + lines[i].substr(start + xstyle::length_of(match, 1))));
-        }
-
-        // Type &name -> Type& name (declarations only): every & / * after a space and glued to an identifier
-        struct Glued {
-            std::size_t spaces; // first space before the symbol
-            std::size_t symbol;
-            std::size_t length; // length of the symbol (& / && / * / **)
-        };
-        std::vector<Glued> found;
-        for (std::size_t j = line.find_first_of("&*"); j != std::string::npos; j = line.find_first_of("&*", j + 1)) {
-            std::size_t length = 1;
-            while (j + length < line.size() && line[j + length] == line[j] && length < 2) ++length;
-            const std::size_t next = j + length;
-            if (j == 0 || !xstyle::is_space(line[j - 1]) || next >= line.size() || !(std::isalpha(static_cast<unsigned char>(line[next])) || line[next] == '_')) {
-                j = next - 1;
-                continue;
-            }
-            std::size_t typeEnd = j;
-            while (typeEnd > 0 && xstyle::is_space(line[typeEnd - 1])) --typeEnd;
-            if (typeEnd == 0) continue;
-            std::size_t typeStart = typeEnd;
-            std::string last;
-            if (line[typeEnd - 1] == '>') {
-                // Template type: back to the matching '<' then its name
-                int depth = 0;
-                bool opened = false;
-                while (typeStart > 0 && !opened) {
-                    --typeStart;
-                    if (line[typeStart] == '>') ++depth;
-                    if (line[typeStart] == '<' && --depth == 0) opened = true;
-                }
-                if (!opened) continue;
-                while (typeStart > 0 && (xstyle::is_word(line[typeStart - 1]) || line[typeStart - 1] == ':')) --typeStart;
-                last = ">";
-            } else {
-                while (typeStart > 0 && (xstyle::is_word(line[typeStart - 1]) || line[typeStart - 1] == ':')) --typeStart;
-                const std::string type = line.substr(typeStart, typeEnd - typeStart);
-                last = type.substr(type.rfind(':') == std::string::npos ? 0 : type.rfind(':') + 1);
-                if (last.empty() || keywords.contains(last)) continue;
-                const bool typeLike = types.contains(last) || type.find("::") != std::string::npos || std::isupper(static_cast<unsigned char>(last[0])) || last.ends_with("_t");
-                if (!typeLike) continue;
-            }
-            // What is before the type: start of a declaration only
-            std::size_t k = typeStart;
-            while (k > 0 && xstyle::is_space(line[k - 1])) --k;
-            const char previous = k == 0 ? '\0' : line[k - 1];
-            const std::string word = previous_word_(line, k);
-            const bool declarationStart = previous == '\0' || previous == '(' || previous == ',' || previous == '{' || previous == ';' || previous == '}'
-                || previous == '<' || (xstyle::is_word(previous) && (qualifiers.contains(word) || word.starts_with("_")));
-            if (!declarationStart) continue;
-            found.push_back({typeEnd, j, length});
-            j = next - 1;
-        }
-        std::string fixed = lines[i];
-        for (std::size_t f = found.size(); f > 0; --f)
-            fixed.replace(found[f - 1].spaces, found[f - 1].symbol + found[f - 1].length - found[f - 1].spaces, line.substr(found[f - 1].symbol, found[f - 1].length) + " ");
-        if (!found.empty())
-            issues.add(file, i, found[0].symbol, "CPP-PTR-REF", "& / * glued to the name instead of the type", "", xstyle::check::replace_line(i, fixed));
+        pointer_space_(file, i, issues);
     }
 }
 

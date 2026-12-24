@@ -24,126 +24,153 @@ _hot static void comment_rest_(const std::string& line, std::string& comment, st
     std::fill(code.begin() + static_cast<std::ptrdiff_t>(from), code.end(), ' ');
 }
 
+/* c like */
+// State of the C-like mask, carried from a line to the next one
+enum class CState {
+    Normal,
+    Block,
+    String,
+    Raw,
+    Template,
+};
+
+struct CMask {
+    CState state = CState::Normal;
+    char quote = '"';
+    std::string rawEnd; // )delim" | "## (Rust)
+    std::size_t depth = 0; // nested block comments (Rust)
+};
+
+_hot static std::size_t block_(const std::string& line, std::string& code, std::string& comment, CMask& mask, std::size_t j, const bool rust) // one step in a block comment, next column
+{
+    const char c = line[j];
+    const char next = j + 1 < line.size() ? line[j + 1] : '\0';
+
+    comment[j] = c;
+    code[j] = ' ';
+    if (rust && c == '/' && next == '*') {
+        comment[j + 1] = '*';
+        code[j + 1] = ' ';
+        ++mask.depth;
+        ++j;
+    } else if (c == '*' && next == '/') {
+        comment[j + 1] = '/';
+        code[j + 1] = ' ';
+        if (mask.depth == 0) mask.state = CState::Normal;
+        else --mask.depth;
+        ++j;
+    }
+    return j + 1;
+}
+
+_hot static std::size_t string_(const std::string& line, std::string& code, CMask& mask, const std::size_t j) // one step in a string / char / template, next column
+{
+    const char c = line[j];
+
+    if (c == '\\') {
+        code[j] = ' ';
+        if (j + 1 < line.size()) code[j + 1] = ' ';
+        return j + 2;
+    }
+    if (c == mask.quote) mask.state = CState::Normal;
+    else code[j] = ' ';
+    return j + 1;
+}
+
+_hot static std::size_t literal_(const std::string& line, CMask& mask, const std::size_t j, const xstyle::Language language) // a literal that may open at j, next column
+{
+    const std::size_t n = line.size();
+    const char c = line[j];
+    const char next = j + 1 < n ? line[j + 1] : '\0';
+    const bool rust = language == xstyle::Language::Rust;
+
+    if (rust && c == 'r' && (next == '"' || next == '#') && (j == 0 || !xstyle::is_word(line[j - 1]) || line[j - 1] == 'b')) {
+        // r"..." / r#"..."# / br"..."
+        std::size_t k = j + 1;
+        while (k < n && line[k] == '#') ++k;
+        if (k >= n || line[k] != '"') return j + 1;
+        mask.rawEnd = "\"" + std::string(k - j - 1, '#');
+        mask.state = CState::Raw;
+        return k + 1;
+    }
+    if (rust && c == '\'') {
+        // 'x' / '\n' is a char, 'a (lifetime / label) is not
+        if (next == '\\' || (j + 2 < n && line[j + 2] == '\'')) {
+            mask.quote = c;
+            mask.state = CState::String;
+        }
+        return j + 1;
+    }
+    if (c == 'R' && next == '"' && (j == 0 || !xstyle::is_word(line[j - 1]) || line[j - 1] == '8' || line[j - 1] == 'u' || line[j - 1] == 'L' || line[j - 1] == 'U')) {
+        const std::size_t open = line.find('(', j + 2);
+        if (open == std::string::npos) return j + 2;
+        mask.rawEnd = ")" + line.substr(j + 2, open - j - 2) + "\"";
+        mask.state = CState::Raw;
+        return open + 1;
+    }
+    if (c == '"' || (c == '`' && language == xstyle::Language::JavaScript)) {
+        mask.quote = c;
+        mask.state = c == '`' ? CState::Template : CState::String;
+        return j + 1;
+    }
+    if (c == '\'') {
+        // Digit separator (1'000'000) is not a char literal
+        if (j > 0 && std::isxdigit(static_cast<unsigned char>(line[j - 1])) && std::isxdigit(static_cast<unsigned char>(next))
+            && std::isdigit(static_cast<unsigned char>(line[j - 1])))
+            return j + 1;
+        mask.quote = c;
+        mask.state = CState::String;
+    }
+    return j + 1;
+}
+
 /* masks */
 _hot void xstyle::SourceFile::maskCLike_(void)
 {
-    enum class State {Normal, Block, String, Raw, Template};
-    State state = State::Normal;
-    char quote = '"';
-    std::string rawEnd; // )delim" | "## (Rust)
+    CMask mask;
     const bool rust = this->_language == xstyle::Language::Rust;
-    std::size_t depth = 0; // nested block comments (Rust)
 
     for (std::size_t i = 0; i < this->_lines.size(); ++i) {
         const std::string& line = this->_lines[i];
         std::string& code = this->_code[i];
         std::string& comment = this->_comments[i];
         const std::size_t n = line.size();
-        this->_info[i].inComment = state == State::Block;
+        this->_info[i].inComment = mask.state == CState::Block;
 
         std::size_t j = 0;
         while (j < n) {
-            const char c = line[j];
-            const char next = j + 1 < n ? line[j + 1] : '\0';
-            switch (state) {
-                case State::Block:
-                    comment[j] = c;
-                    code[j] = ' ';
-                    if (rust && c == '/' && next == '*') {
-                        comment[j + 1] = '*';
-                        code[j + 1] = ' ';
-                        ++depth;
-                        ++j;
-                    } else if (c == '*' && next == '/') {
-                        comment[j + 1] = '/';
-                        code[j + 1] = ' ';
-                        if (depth == 0) state = State::Normal;
-                        else --depth;
-                        ++j;
-                    }
-                    ++j;
-                    break;
-                case State::String:
-                case State::Template:
-                    if (c == '\\') {
-                        code[j] = ' ';
-                        if (j + 1 < n) code[j + 1] = ' ';
-                        j += 2;
-                        break;
-                    }
-                    if (c == quote) state = State::Normal;
-                    else code[j] = ' ';
-                    ++j;
-                    break;
-                case State::Raw:
-                    if (line.compare(j, rawEnd.size(), rawEnd) == 0) {
-                        j += rawEnd.size();
-                        state = State::Normal;
+            switch (mask.state) {
+                case CState::Block: j = block_(line, code, comment, mask, j, rust); break;
+                case CState::String:
+                case CState::Template: j = string_(line, code, mask, j); break;
+                case CState::Raw:
+                    if (line.compare(j, mask.rawEnd.size(), mask.rawEnd) == 0) {
+                        j += mask.rawEnd.size();
+                        mask.state = CState::Normal;
                         break;
                     }
                     code[j++] = ' ';
                     break;
                 default:
-                    if (c == '/' && next == '/') {
+                    if (line.compare(j, 2, "//") == 0) {
                         comment_rest_(line, comment, code, j);
                         j = n;
-                    } else if (c == '/' && next == '*') {
+                    } else if (line.compare(j, 2, "/*") == 0) {
                         comment[j] = '/';
                         comment[j + 1] = '*';
                         code[j] = ' ';
                         code[j + 1] = ' ';
-                        state = State::Block;
+                        mask.state = CState::Block;
                         j += 2;
-                    } else if (rust && c == 'r' && (next == '"' || next == '#') && (j == 0 || !xstyle::is_word(line[j - 1]) || line[j - 1] == 'b')) {
-                        // r"..." / r#"..."# / br"..."
-                        std::size_t k = j + 1;
-                        while (k < n && line[k] == '#') ++k;
-                        if (k >= n || line[k] != '"') {
-                            ++j;
-                            break;
-                        }
-                        rawEnd = "\"" + std::string(k - j - 1, '#');
-                        state = State::Raw;
-                        j = k + 1;
-                    } else if (rust && c == '\'') {
-                        // 'x' / '\n' is a char, 'a (lifetime / label) is not
-                        if (next == '\\' || (j + 2 < n && line[j + 2] == '\'')) {
-                            quote = c;
-                            state = State::String;
-                        }
-                        ++j;
-                    } else if (c == 'R' && next == '"' && (j == 0 || !xstyle::is_word(line[j - 1]) || line[j - 1] == '8' || line[j - 1] == 'u' || line[j - 1] == 'L' || line[j - 1] == 'U')) {
-                        std::size_t open = line.find('(', j + 2);
-                        if (open == std::string::npos) {
-                            j += 2;
-                            break;
-                        }
-                        rawEnd = ")" + line.substr(j + 2, open - j - 2) + "\"";
-                        state = State::Raw;
-                        j = open + 1;
-                    } else if (c == '"' || (c == '`' && this->_language == xstyle::Language::JavaScript)) {
-                        quote = c;
-                        state = c == '`' ? State::Template : State::String;
-                        ++j;
-                    } else if (c == '\'') {
-                        // Digit separator (1'000'000) is not a char literal
-                        if (j > 0 && std::isxdigit(static_cast<unsigned char>(line[j - 1])) && std::isxdigit(static_cast<unsigned char>(next))
-                            && std::isdigit(static_cast<unsigned char>(line[j - 1]))) {
-                            ++j;
-                            break;
-                        }
-                        quote = c;
-                        state = State::String;
-                        ++j;
                     } else {
-                        ++j;
+                        j = literal_(line, mask, j, this->_language);
                     }
                     break;
             }
         }
 
         // A plain string / char never continues on the next line (unless escaped): recover
-        if (state == State::String && !(rust && quote == '"') && (n == 0 || line[n - 1] != '\\')) state = State::Normal;
+        if (mask.state == CState::String && !(rust && mask.quote == '"') && (n == 0 || line[n - 1] != '\\')) mask.state = CState::Normal;
     }
 }
 

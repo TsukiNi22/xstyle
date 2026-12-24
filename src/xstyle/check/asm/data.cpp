@@ -137,13 +137,43 @@ struct DataOwner {
     bool known = true;
 };
 
-_hot static std::unordered_map<std::string, std::string> data_owners_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const Constants& constants,
-    const std::unordered_map<std::string, long>& aligns, xstyle::check::Issues& issues) // the order of each section that needs no padding (label list, empty if none), the :data sizes checked
-{
-    static const std::regex sized(R"(^\s*([A-Za-z_.?$@][\w.?$@#~]*)\s*:\s*(?:data|object)\s+(.+?)\s*$)", std::regex::icase);
+// The data labels of each section, with the sizes declared by the global lines
+struct DataSections {
     std::unordered_map<std::string, std::pair<std::size_t, long>> declared; // global name:data N -> its line, N
     std::unordered_map<std::string, std::vector<DataOwner>> owners;
     std::unordered_map<std::string, bool> reorderable;
+};
+
+_hot static void declared_(const AsmLine& line, const std::size_t i, const Constants& constants, DataSections& sections) // global name:data N
+{
+    static const std::regex sized(R"(^\s*([A-Za-z_.?$@][\w.?$@#~]*)\s*:\s*(?:data|object)\s+(.+?)\s*$)", std::regex::icase);
+
+    for (const std::string& symbol: xstyle::split(line.argument, ',')) {
+        std::smatch match;
+        long size = 0;
+        if (std::regex_match(symbol, match, sized) && evaluate_(match[2].str(), constants, size)) sections.declared[match[1].str()] = {i, size};
+    }
+}
+
+_hot static void owned_item_(const AsmLine& line, const Constants& constants, DataOwner* owner, bool& clean) // a data line added to its label
+{
+    long size = 0;
+    long need = 1;
+    std::string item;
+    const bool known = data_size_(line.word, line.argument, constants, size, need, item);
+
+    if (owner == nullptr || !known) {
+        clean = false;
+        if (owner != nullptr) owner->known = false;
+        return;
+    }
+    owner->size += size;
+    owner->need = std::max({owner->need, need, block_need_(line, size)});
+}
+
+_hot static DataSections data_sections_(const std::vector<AsmLine>& lines, const Constants& constants)
+{
+    DataSections sections;
     std::string current = ".text";
     DataOwner* owner = nullptr;
     bool skipping = false;
@@ -152,21 +182,17 @@ _hot static std::unordered_map<std::string, std::string> data_owners_(const xsty
         const AsmLine& line = lines[i];
         if (line.macro) continue;
         if (line.kind == Kind::Directive && line.word == "global") {
-            for (const std::string& symbol: xstyle::split(line.argument, ',')) {
-                std::smatch match;
-                long size = 0;
-                if (std::regex_match(symbol, match, sized) && evaluate_(match[2].str(), constants, size)) declared[match[1].str()] = {i, size};
-            }
+            declared_(line, i, constants, sections);
             continue;
         }
         if (line.kind == Kind::Section) {
             current = section_name_(line);
             owner = nullptr;
             skipping = false;
-            reorderable[current] = !reorderable.contains(current); // a section opened twice: its items are not in one block
+            sections.reorderable[current] = !sections.reorderable.contains(current); // a section opened twice: its items are not in one block
             continue;
         }
-        bool& clean = reorderable.try_emplace(current, true).first->second;
+        bool& clean = sections.reorderable.try_emplace(current, true).first->second;
         if (line.kind == Kind::Directive) {
             if (line.word == "struc" || line.word == "absolute") skipping = true;
             if (line.word == "endstruc") skipping = false;
@@ -186,8 +212,8 @@ _hot static std::unordered_map<std::string, std::string> data_owners_(const xsty
         }
         if (line.kind == Kind::Data && line.word == "equ") continue;
         if ((line.kind == Kind::Code || line.kind == Kind::Data) && !line.label.empty() && !line.label.starts_with(".")) {
-            owners[current].push_back({line.label, i});
-            owner = &owners[current].back();
+            sections.owners[current].push_back({line.label, i});
+            owner = &sections.owners[current].back();
         }
         if (line.kind == Kind::Code) {
             if (!line.mnemonic.empty()) {
@@ -196,36 +222,33 @@ _hot static std::unordered_map<std::string, std::string> data_owners_(const xsty
             }
             continue;
         }
-        if (line.kind != Kind::Data) continue;
-        long size = 0;
-        long need = 1;
-        std::string item;
-        const bool known = data_size_(line.word, line.argument, constants, size, need, item);
-        if (owner == nullptr || !known) {
-            clean = false;
-            if (owner != nullptr) owner->known = false;
-            continue;
-        }
-        owner->size += size;
-        owner->need = std::max({owner->need, need, block_need_(line, size)});
+        if (line.kind == Kind::Data) owned_item_(line, constants, owner, clean);
     }
+    return sections;
+}
 
-    // global name:data N: N must be the bytes reserved after name (a C extern reads N bytes, a copy relocation copies N)
-    for (const auto &[section, list]: owners)
+// global name:data N: N must be the bytes reserved after name (a C extern reads N bytes, a copy relocation copies N)
+_hot static void declared_sizes_(const xstyle::SourceFile& file, const DataSections& sections, xstyle::check::Issues& issues)
+{
+    for (const auto &[section, list]: sections.owners)
         for (const DataOwner& entry: list) {
-            if (!declared.contains(entry.label) || !entry.known) continue;
-            const auto [line, size] = declared.at(entry.label);
+            if (!sections.declared.contains(entry.label) || !entry.known) continue;
+            const auto [line, size] = sections.declared.at(entry.label);
             if (size == entry.size) continue;
             const std::size_t column = file.getLines()[line].find(entry.label);
             issues.add(file, line, column == std::string::npos ? 0 : column, "ASM-DATA-SIZE", "global " + entry.label + ":data " +
                 std::to_string(size) + " but " + entry.label + " holds " + std::to_string(entry.size) + " bytes (" + section + ", line " + std::to_string(entry.line + 1) + ")",
                 entry.label + ":data " + std::to_string(entry.size) + " (or the size of its items)");
         }
+}
 
-    // An order without padding: the first one (from the current order) where every item lands aligned, 8 labels at most (8! orders)
+// An order without padding: the first one (from the current order) where every item lands aligned, 8 labels at most (8! orders)
+_hot static std::unordered_map<std::string, std::string> data_orders_(DataSections& sections, const std::unordered_map<std::string, long>& aligns)
+{
     std::unordered_map<std::string, std::string> orders;
-    for (const auto &[section, list]: owners) {
-        if (!reorderable[section] || list.size() < 2 || list.size() > 8) continue;
+
+    for (const auto &[section, list]: sections.owners) {
+        if (!sections.reorderable[section] || list.size() < 2 || list.size() > 8) continue;
         if (!std::all_of(list.begin(), list.end(), [](const DataOwner& entry) {return entry.known;})) continue;
         std::vector<std::size_t> order(list.size());
         std::iota(order.begin(), order.end(), 0);
@@ -279,27 +302,41 @@ _hot static void data_values_(const xstyle::SourceFile& file, const std::size_t 
     }
 }
 
-_hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const Constants& constants, xstyle::check::Issues& issues)
-{
-    // Where each data item starts in its section: an item not aligned on its size (dq: 8) reported, the alignment of the section included (NASM: .data / .bss 4)
-    // A small item (2 to 8 bytes) must stay in one 8 bytes block (resb 7 then resb 2: its 2 bytes on two qwords)
-    static const std::regex attribute(R"(\balign\s*=\s*(\S+))", std::regex::icase);
-    struct Place {
-        std::optional<long> offset; // bytes from a point aligned on base, none when not known
-        long base = 1;
-        bool start = true; // base is the alignment of the section (not an align after an unknown size)
-        bool reported = false; // alignment of the section already reported
-    };
-    const std::vector<std::string>& text = file.getLines();
-    const std::function<long(const std::string&)> power = [&constants](const std::string& value) {
-        long number = 0;
-        const std::string first = xstyle::trim(value.substr(0, value.find(',')));
-        return evaluate_(first, constants, number) && number > 0 && (number & (number - 1)) == 0 ? number : 0L;
-    };
+// Where the next data item of a section starts
+struct Place {
+    std::optional<long> offset; // bytes from a point aligned on base, none when not known
+    long base = 1;
+    bool start = true; // base is the alignment of the section (not an align after an unknown size)
+    bool reported = false; // alignment of the section already reported
+};
 
-    // Alignment of each section: its name, align=N, every align / alignb in it (NASM raises the section to it)
+// A data item being checked
+struct DataItem {
+    const std::string& section;
+    std::size_t line;
+    std::size_t column;
+    const std::string& indent;
+    const std::string& order; // reorder of its section without padding, empty if none
+    const std::string& name; // db, resq label
+    const std::string& keyword; // "align " | "alignb "
+    long size;
+    long need;
+};
+
+_hot static long power_(const std::string& value, const Constants& constants) // power of 2 of an align value (before its ,), 0 if not one
+{
+    long number = 0;
+    const std::string first = xstyle::trim(value.substr(0, value.find(',')));
+    return evaluate_(first, constants, number) && number > 0 && (number & (number - 1)) == 0 ? number : 0L;
+}
+
+// Alignment of each section: its name, align=N, every align / alignb in it (NASM raises the section to it)
+_hot static std::unordered_map<std::string, long> section_aligns_(const std::vector<AsmLine>& lines, const Constants& constants)
+{
+    static const std::regex attribute(R"(\balign\s*=\s*(\S+))", std::regex::icase);
     std::unordered_map<std::string, long> aligns;
     std::string current = ".text";
+
     aligns[current] = section_align_(current);
     for (const AsmLine& line: lines) {
         if (line.macro) continue;
@@ -307,15 +344,113 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
             current = section_name_(line);
             if (!aligns.contains(current)) aligns[current] = section_align_(current);
             std::smatch match;
-            if (std::regex_search(line.argument, match, attribute)) aligns[current] = std::max(aligns[current], power(match[1].str()));
+            if (std::regex_search(line.argument, match, attribute)) aligns[current] = std::max(aligns[current], power_(match[1].str(), constants));
         } else if (line.kind == Kind::Directive && (line.word == "align" || line.word == "alignb")) {
-            aligns[current] = std::max(aligns[current], power(line.argument));
+            aligns[current] = std::max(aligns[current], power_(line.argument, constants));
         }
     }
-    const std::unordered_map<std::string, std::string> orders = data_owners_(file, lines, constants, aligns, issues);
+    return aligns;
+}
+
+_hot static void place_directive_(const AsmLine& line, const Constants& constants, Place& place) // istruc, align, alignb
+{
+    if (line.word == "istruc") place.offset.reset();
+    if (line.word != "align" && line.word != "alignb") return;
+    const long n = power_(line.argument, constants);
+    if (n == 0) place.offset.reset();
+    else if (!place.offset || n > place.base) place = {0, n, false, place.reported};
+    else place.offset = (*place.offset + n - 1) / n * n;
+}
+
+_hot static xstyle::Fix before_(const DataItem& item, const std::string& directive) // the directive added before the item
+{
+    xstyle::Fix fix = xstyle::check::replace_lines(item.line, 0, {item.indent + directive});
+    fix.unsafe = true; // the items after it move: an access by label + offset changes
+    return fix;
+}
+
+_hot static bool data_align_(const xstyle::SourceFile& file, const DataItem& item, Place& place, xstyle::check::Issues& issues) // true when reported
+{
+    const long need = item.need;
+    const long offset = *place.offset;
+    const long bit = offset == 0 ? need : offset & -offset;
+    const std::string directive = item.keyword + std::to_string(need);
+    const xstyle::Fix fix = before_(item, directive);
+
+    if (bit < need) {
+        issues.add(file, item.line, item.column, "ASM-DATA-ALIGN", item.name + " at offset " + std::to_string(offset) + " of " + item.section + ": aligned on " +
+            std::to_string(std::min(bit, place.base)) + " only, needs " + std::to_string(need), directive + " before it (or " + (item.order.empty() ? "the larger items first" : item.order) + ")", fix);
+    } else if (place.base < need && place.start && !place.reported) {
+        place.reported = true;
+        issues.add(file, item.line, item.column, "ASM-DATA-ALIGN", item.name + " needs " + std::to_string(need) + " but section " + item.section + " is aligned on " +
+            std::to_string(place.base) + " only" + (section_align_(item.section) == place.base ? " (NASM default)" : ""), "section " + item.section + " align=" + std::to_string(need) +
+            " (or " + directive + " before it)", fix);
+    } else if (place.base < need && !place.start) {
+        issues.add(file, item.line, item.column, "ASM-DATA-ALIGN", item.name + " after an align " + std::to_string(place.base) + ": aligned on " +
+            std::to_string(place.base) + " only, needs " + std::to_string(need), directive + " before it", fix);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// A small item across two 8 bytes blocks: read / written in two parts, not atomic, a split lock when the line of cache is crossed
+_hot static void data_straddle_(const xstyle::SourceFile& file, const DataItem& item, const long block, Place& place, xstyle::check::Issues& issues)
+{
+    const long size = item.size;
+    const long offset = *place.offset;
+    const long worst = place.base >= 8 ? offset % 8 : offset % place.base + 8 - place.base; // the farthest it can start in its block, the section placed anywhere it may be
+
+    if (worst + size <= 8) return;
+    const std::string directive = item.keyword + std::to_string(block);
+    const xstyle::Fix fix = before_(item, directive);
+    if (place.base >= 8 || offset % 8 + size > 8) {
+        issues.add(file, item.line, item.column, "ASM-DATA-STRADDLE", item.name + " (" + std::to_string(size) + " bytes) at offset " + std::to_string(offset) +
+            " of " + item.section + " crosses an 8 bytes boundary (bytes " + std::to_string(offset % 8) + " to " + std::to_string(offset % 8 + size - 1) + " of its block)",
+            directive + " before it (or " + (item.order.empty() ? "the larger items first" : item.order) + ")", fix);
+    } else if (!place.reported) {
+        place.reported = place.start;
+        issues.add(file, item.line, item.column, "ASM-DATA-STRADDLE", item.name + " (" + std::to_string(size) + " bytes) at offset " + std::to_string(offset) +
+            " can cross an 8 bytes boundary: " + (place.start ? "section " + item.section + " is" : "it follows an align " + std::to_string(place.base) + ",") +
+            " aligned on " + std::to_string(place.base) + " only" + (place.start && section_align_(item.section) == place.base ? " (NASM default)" : ""),
+            (place.start ? "section " + item.section + " align=8 (or " + directive + " before it)" : directive + " before it"), fix);
+    }
+}
+
+// A data line of a section: its values, its alignment, the place of the next one
+_hot static void data_item_(const xstyle::SourceFile& file, const std::size_t i, const AsmLine& line, const std::string& section,
+    const std::unordered_map<std::string, std::string>& orders, const Constants& constants, Place& place, xstyle::check::Issues& issues)
+{
+    const std::string& text = file.getLines()[i];
+    long size = 0;
+    long need = 1;
+    std::string word;
+    const bool known = data_size_(line.word, line.argument, constants, size, need, word);
+    const std::string indent = text.substr(0, text.find_first_not_of(" \t"));
+    const std::size_t column = line.label.empty() ? indent.size() : line.labelColumn;
+    const std::string order = orders.contains(section) ? orders.at(section) : "";
+
+    data_values_(file, i, line, column, issues, constants);
+    const std::string name = word + (line.label.empty() ? "" : " " + line.label);
+    const std::string keyword = word.starts_with("res") ? "alignb " : "align ";
+    const DataItem item{section, i, column, indent, order, name, keyword, size, need};
+    const bool reported = place.offset && need > 1 && !word.empty() && data_align_(file, item, place, issues);
+    if (!reported && place.offset && known && block_need_(line, size) > 1 && !word.empty()) data_straddle_(file, item, block_need_(line, size), place, issues);
+    if (known && place.offset) place.offset = *place.offset + size;
+    else place.offset.reset();
+}
+
+_hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const Constants& constants, xstyle::check::Issues& issues)
+{
+    // Where each data item starts in its section: an item not aligned on its size (dq: 8) reported, the alignment of the section included (NASM: .data / .bss 4)
+    // A small item (2 to 8 bytes) must stay in one 8 bytes block (resb 7 then resb 2: its 2 bytes on two qwords)
+    std::unordered_map<std::string, long> aligns = section_aligns_(lines, constants);
+    DataSections sections = data_sections_(lines, constants);
+    declared_sizes_(file, sections, issues);
+    const std::unordered_map<std::string, std::string> orders = data_orders_(sections, aligns);
 
     std::unordered_map<std::string, Place> places;
-    current = ".text";
+    std::string current = ".text";
     places[current] = {0, aligns[current]};
     bool skipping = false; // struc ... endstruc, absolute
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -331,13 +466,7 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
         if (line.kind == Kind::Directive) {
             if (line.word == "struc" || line.word == "absolute") skipping = true;
             if (line.word == "endstruc") skipping = false;
-            if (skipping) continue;
-            if (line.word == "istruc") place.offset.reset();
-            if (line.word != "align" && line.word != "alignb") continue;
-            const long n = power(line.argument);
-            if (n == 0) place.offset.reset();
-            else if (!place.offset || n > place.base) place = {0, n, false, place.reported};
-            else place.offset = (*place.offset + n - 1) / n * n;
+            if (!skipping) place_directive_(line, constants, place);
             continue;
         }
         if (skipping) continue;
@@ -349,69 +478,7 @@ _hot void data_(const xstyle::SourceFile& file, const std::vector<AsmLine>& line
             if (!line.mnemonic.empty()) place.offset.reset(); // an instruction or a macro: size not known
             continue;
         }
-        if (line.kind != Kind::Data || line.word == "equ") continue;
-
-        long size = 0;
-        long need = 1;
-        std::string item;
-        const bool known = data_size_(line.word, line.argument, constants, size, need, item);
-        const std::string indent = text[i].substr(0, text[i].find_first_not_of(" \t"));
-        const std::size_t column = line.label.empty() ? indent.size() : line.labelColumn;
-        const std::string order = orders.contains(current) ? orders.at(current) : "";
-        data_values_(file, i, line, column, issues, constants);
-        const std::string name = item + (line.label.empty() ? "" : " " + line.label);
-        const std::string keyword = item.starts_with("res") ? "alignb " : "align ";
-        const std::function<xstyle::Fix(const std::string&)> before = [i, &indent](const std::string& directive) {
-            xstyle::Fix fix = xstyle::check::replace_lines(i, 0, {indent + directive});
-            fix.unsafe = true; // the items after it move: an access by label + offset changes
-            return fix;
-        };
-        bool reported = false;
-        if (place.offset && need > 1 && !item.empty()) {
-            const long offset = *place.offset;
-            const long bit = offset == 0 ? need : offset & -offset;
-            const std::string directive = keyword + std::to_string(need);
-            const xstyle::Fix fix = before(directive);
-            reported = true;
-            if (bit < need) {
-                issues.add(file, i, column, "ASM-DATA-ALIGN", name + " at offset " + std::to_string(offset) + " of " + current + ": aligned on " +
-                    std::to_string(std::min(bit, place.base)) + " only, needs " + std::to_string(need), directive + " before it (or " + (order.empty() ? "the larger items first" : order) + ")", fix);
-            } else if (place.base < need && place.start && !place.reported) {
-                place.reported = true;
-                issues.add(file, i, column, "ASM-DATA-ALIGN", name + " needs " + std::to_string(need) + " but section " + current + " is aligned on " +
-                    std::to_string(place.base) + " only" + (section_align_(current) == place.base ? " (NASM default)" : ""), "section " + current + " align=" + std::to_string(need) +
-                    " (or " + directive + " before it)", fix);
-            } else if (place.base < need && !place.start) {
-                issues.add(file, i, column, "ASM-DATA-ALIGN", name + " after an align " + std::to_string(place.base) + ": aligned on " +
-                    std::to_string(place.base) + " only, needs " + std::to_string(need), directive + " before it", fix);
-            } else {
-                reported = false;
-            }
-        }
-
-        // A small item across two 8 bytes blocks: read / written in two parts, not atomic, a split lock when the line of cache is crossed
-        if (!reported && place.offset && known && block_need_(line, size) > 1 && !item.empty()) {
-            const long offset = *place.offset;
-            const long block = block_need_(line, size);
-            const long worst = place.base >= 8 ? offset % 8 : offset % place.base + 8 - place.base; // the farthest it can start in its block, the section placed anywhere it may be
-            if (worst + size > 8) {
-                const std::string directive = keyword + std::to_string(block);
-                const xstyle::Fix fix = before(directive);
-                if (place.base >= 8 || offset % 8 + size > 8) {
-                    issues.add(file, i, column, "ASM-DATA-STRADDLE", name + " (" + std::to_string(size) + " bytes) at offset " + std::to_string(offset) +
-                        " of " + current + " crosses an 8 bytes boundary (bytes " + std::to_string(offset % 8) + " to " + std::to_string(offset % 8 + size - 1) + " of its block)",
-                        directive + " before it (or " + (order.empty() ? "the larger items first" : order) + ")", fix);
-                } else if (!place.reported) {
-                    place.reported = place.start;
-                    issues.add(file, i, column, "ASM-DATA-STRADDLE", name + " (" + std::to_string(size) + " bytes) at offset " + std::to_string(offset) +
-                        " can cross an 8 bytes boundary: " + (place.start ? "section " + current + " is" : "it follows an align " + std::to_string(place.base) + ",") +
-                        " aligned on " + std::to_string(place.base) + " only" + (place.start && section_align_(current) == place.base ? " (NASM default)" : ""),
-                        (place.start ? "section " + current + " align=8 (or " + directive + " before it)" : directive + " before it"), fix);
-                }
-            }
-        }
-        if (known && place.offset) place.offset = *place.offset + size;
-        else place.offset.reset();
+        if (line.kind == Kind::Data && line.word != "equ") data_item_(file, i, line, current, orders, constants, place, issues);
     }
 }
 
