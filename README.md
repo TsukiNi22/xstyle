@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.7.3): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.7.4): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -137,7 +137,7 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 | `-h`, `--help` | Display the usage |
 
 ## Windows
-`xstyle-windows-x64-setup.exe` (installs into `Program Files`, adds it to the `PATH`, uninstall from *Add or remove programs*) or `xstyle-windows-x64.zip` (unzip anywhere), from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest).
+`xstyle-windows-x64-setup.exe` (installs into `Program Files`, adds it to the `PATH`, uninstall from *Add or remove programs*) or `xstyle-windows-x64.zip` (unzip anywhere), from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest). The setup wants a folder of its own, and uninstalling removes only what it installed. Before uninstalling 1.7.3 or older, run a newer setup over it.
 
 > [!NOTE]
 > Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).

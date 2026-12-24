@@ -42,6 +42,8 @@ Depuis la v1.7.3, dans les [releases](https://github.com/TsukiNi22/xstyle/releas
 | `xstyle-windows-x64-setup.exe` | Dans `Program Files`, ajouté au `PATH`, désinstallé depuis *Ajout/Suppression de programmes* |
 | `xstyle-windows-x64.zip` | Décompresser n'importe où |
 
+L'installateur veut un dossier à lui, et la désinstallation ne retire que ce qu'il a installé. Avant de désinstaller une 1.7.3 ou plus ancienne, passez une version plus récente par-dessus.
+
 > [!NOTE]
 > Aucun des deux fichiers n'est signé : SmartScreen avertit au premier lancement (*Informations complémentaires* > *Exécuter quand même*).
 

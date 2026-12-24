@@ -42,6 +42,8 @@ Since v1.7.3, from the [releases](https://github.com/TsukiNi22/xstyle/releases/l
 | `xstyle-windows-x64-setup.exe` | Into `Program Files`, added to the `PATH`, uninstalled from *Add or remove programs* |
 | `xstyle-windows-x64.zip` | Unzip anywhere |
 
+The setup wants a folder of its own, and uninstalling removes only what it installed. Before uninstalling 1.7.3 or older, run a newer setup over it.
+
 > [!NOTE]
 > Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).
 

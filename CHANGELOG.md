@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [pre-release] (empty)
 
+## v1.7.4 - 2026-12-24
+### Fixed
+- **Data loss** in the Windows uninstaller: it removed the whole install folder, so files that were already in a folder you chose (installer page, `/D=`) were deleted with it. It now removes only the files it installed, and a folder that holds something else is refused. Before uninstalling a copy of 1.7.3 or older, run the new setup over it first
+
 ## v1.7.3 - 2026-12-24
 ### Fixed
 - Windows: the configuration of the user is read from `%USERPROFILE%` when `HOME` is not set (it was looked up from the current directory)
