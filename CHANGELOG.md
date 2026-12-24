@@ -18,7 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release] (empty)
+## [pre-release]
+### Fixed
+- Windows: the configuration of the user is read from `%USERPROFILE%` when `HOME` is not set (it was looked up from the current directory)
+- Windows: the reports are written in UTF-8 on the console
+
+### Added
+- Windows installer (`xstyle-windows-x64-setup.exe`, added to the `PATH`) and zip with the licences of the shipped dlls, attached to the releases, tested on a real Windows by the CI
+- Icon and version of `xstyle.exe`
 
 ## v1.7.2 - 2026-12-23
 ### Fixed

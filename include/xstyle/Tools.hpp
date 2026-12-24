@@ -32,7 +32,7 @@ namespace xstyle { // namespace start
 
 /* environment */
 _cold _nodiscard bool env_flag(const char* name); // set, not empty nor 0
-_cold _nodiscard std::filesystem::path home_path(void); // $HOME (empty if not set)
+_cold _nodiscard std::filesystem::path home_path(void); // $HOME, %USERPROFILE% on Windows (empty if not set)
 
 /* string */
 _hot _nodiscard std::string trim(const std::string& s);

@@ -95,6 +95,11 @@ set(SRC
     # Entry
     src/xstyle/main.cpp
 )
+if(WIN32)
+    enable_language(RC)
+    configure_file(packaging/windows/xstyle.rc.in ${CMAKE_BINARY_DIR}/xstyle.rc @ONLY)
+    list(APPEND SRC ${CMAKE_BINARY_DIR}/xstyle.rc)
+endif()
 
 # Shared by the executable and the library (the <name>_lib target when both exist)
 set(SRC_SHARED

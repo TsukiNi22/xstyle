@@ -18,6 +18,7 @@ on the `gh-pages` branch, also listed in [my-universe](https://tsukini22.github.
  - [Packages](#packages)
  - [Quick Setup - 1 (all)](#quick-setup---1-all)
  - [Quick Setup - 2 (Limited)](#quick-setup---2-limited)
+ - [Windows](#windows)
  - [Usage](#usage)
  - [libutils](#libutils)
  - [Languages](#languages)
@@ -134,6 +135,17 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 | `--install` | Also install the package (by default only the mirror & GPG key are setup) |
 | `--pre` | Select the pre-release/unstable package (`xstyle-pre`) |
 | `-h`, `--help` | Display the usage |
+
+## Windows
+`xstyle-windows-x64-setup.exe` (installs into `Program Files`, adds it to the `PATH`, uninstall from *Add or remove programs*) or `xstyle-windows-x64.zip` (unzip anywhere), from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest).
+
+> [!NOTE]
+> Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).
+
+Cross build from Linux (`mingw64-gcc-c++`, `mingw64-libutils`, `mingw64-openssl`, `zip`, `mingw32-nsis` for the setup):
+```bash
+scripts/bundle_windows.sh --installer  # dist/xstyle-windows-x64.zip and -setup.exe
+```
 
 ## Usage
 

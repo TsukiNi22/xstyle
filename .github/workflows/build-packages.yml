@@ -119,10 +119,73 @@ jobs:
             build/*.pkg.tar.zst
           retention-days: 1
 
+  build-packages-windows:
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ghcr.io/tsukini22/mingw64-ci:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-mingw64-${{ hashFiles('**/*.cpp', '**/*.hpp', 'CMakeLists.txt') }}
+          restore-keys: |
+            ccache-mingw64-
+
+      - name: Build the Windows zip and installer (xstyle.exe + its dll, setup)
+        run: |
+          set -euo pipefail
+          command -v zip > /dev/null || dnf install -y zip
+          command -v makensis > /dev/null || dnf install -y mingw32-nsis
+          JOBS=$(nproc) scripts/bundle_windows.sh --installer
+          test -f dist/xstyle-windows-x64.zip
+          test -f dist/xstyle-windows-x64-setup.exe
+        timeout-minutes: 8
+
+      - name: Upload the zip and the installer (attached to the release)
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-windows-files
+          path: |
+            dist/xstyle-windows-x64.zip
+            dist/xstyle-windows-x64-setup.exe
+          retention-days: 1
+
+  # The setup on a real Windows: nothing is published (packages, release) unless it installs, runs and uninstalls
+  smoke-windows:
+    needs: build-packages-windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Download the installer
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages-windows-files
+          path: dist
+
+      - name: Install, run, uninstall
+        shell: pwsh
+        run: scripts/smoke_windows.ps1 -Setup "$PWD/dist/xstyle-windows-x64-setup.exe"
+        timeout-minutes: 5
+
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
   sync-online-packages:
-    needs: build-packages
-    if: needs.build-packages.result == 'success'
+    needs: [build-packages, smoke-windows]
+    if: needs.build-packages.result == 'success' && needs.smoke-windows.result == 'success'
     permissions:
       contents: write
 

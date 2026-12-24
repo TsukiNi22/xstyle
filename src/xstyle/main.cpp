@@ -15,6 +15,9 @@ File Description:
 #include <utils/utils.hpp>
 #include "xstyle/cli/Core.hpp"
 #include "xstyle/Tools.hpp"
+#ifdef _WIN32
+    #include <windows.h>
+#endif
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -28,6 +31,10 @@ _cold static bool rtk_mode(const int argc, char* argv[])
 
 _cold int main(int argc, char* argv[])
 {
+    #ifdef _WIN32
+        SetConsoleOutputCP(CP_UTF8); // the reports hold non-ASCII marks
+    #endif
+
     // Init core class ...
     xstyle::Core core;
 

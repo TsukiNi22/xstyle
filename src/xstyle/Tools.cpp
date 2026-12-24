@@ -27,6 +27,7 @@ _cold bool xstyle::env_flag(const char* name)
 _cold std::filesystem::path xstyle::home_path(void)
 {
     const char* home = std::getenv("HOME");
+    if (!home) home = std::getenv("USERPROFILE"); // Windows: no HOME out of a shell
     return home ? home : "";
 }
 
