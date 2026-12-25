@@ -18,7 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release]
+## v1.8.0 - 2026-12-25
+### Changed
+- `libx` >= 0.8.0 is required
+- The DEB packages are built on Debian 13 and the Arch ones on Arch Linux, the packages are installed in a clean container of their distribution before publication
+- Windows: the setup, the zip and the version resource of `xstyle.exe` come from libx
+### Removed
+- `scripts/bundle_windows.sh`, `scripts/smoke_windows.ps1` and the own NSIS script
 ### Fixed
 - `CPP-THIS`: `--fix` added `this->` in static members of a class whose head holds parentheses (template default `sizeof(T)`, `alignas`, base list), and in static members declared on several lines or with parentheses before their name, which did not compile
 
