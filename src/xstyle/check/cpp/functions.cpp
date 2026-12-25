@@ -11,8 +11,8 @@ File Description:
 
 #define _Attribute
 #include <utils/utils.hpp>
-#include "xstyle/check/cpp/Cpp.hpp"
 #include "xstyle/project/Project.hpp"
+#include "xstyle/check/cpp/Cpp.hpp"
 #include "xstyle/Tools.hpp"
 #include <unordered_set>
 #include <cctype>
