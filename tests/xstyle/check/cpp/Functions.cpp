@@ -10,6 +10,7 @@ File Description:
 \**************************************************************/
 
 #include "xstyle/source/SourceFile.hpp"
+#include "xstyle/project/Project.hpp"
 #include "xstyle/check/Checks.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>
@@ -71,6 +72,25 @@ TEST(CppFunctions, StaticMemberDeclaredInAHeaderHasNoThis)
     for (const xstyle::Issue& issue: issues)
         EXPECT_NE(issue.code, "CPP-THIS");
     std::filesystem::remove(path);
+}
+
+TEST(CppFunctions, StaticMemberOfAHardDeclarationHasNoThis)
+{
+    const std::string body = "void Foo::stat(void)\n{\n    _count = 1;\n}\n";
+
+    // A parenthesis in the template list, alignas or the base list: still a class
+    for (const std::string head: {"template <typename T, int N = sizeof(T)>\nclass Foo", "class alignas(64) Foo", "class Foo : public Base<sizeof(int)>"})
+        EXPECT_TRUE(this_lines_(head + " {\n    static void stat(void);\n};\n" + body).empty()) << head;
+    // A declaration cut in lines, or with parentheses between static and the name
+    for (const std::string declaration: {"static constexpr auto\n    stat(void);", "static _deprecated(\"old\") void stat(void);", "static std::function<void(int)> stat(void);"}) {
+        const std::filesystem::path path = temp_file_("xstyle_hard.hpp");
+        std::ofstream(path) << "class Foo {\n    " << declaration << "\n};\n";
+        const xstyle::SourceFile file(path, "xstyle_hard.hpp", xstyle::Language::Cpp);
+        xstyle::ProjectInfo project;
+        xstyle::scan_scopes(file, project);
+        EXPECT_TRUE(project.staticMethods.contains("Foo::stat")) << declaration;
+        std::filesystem::remove(path);
+    }
 }
 
 TEST(CppFunctions, FriendAndFreeFunctionsHaveNoThis)

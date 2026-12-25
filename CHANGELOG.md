@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release] (empty)
+## [pre-release]
+### Fixed
+- `CPP-THIS`: `--fix` added `this->` in static members of a class whose head holds parentheses (template default `sizeof(T)`, `alignas`, base list), and in static members declared on several lines or with parentheses before their name, which did not compile
 
 ## v1.7.5 - 2026-12-24
 ### Changed

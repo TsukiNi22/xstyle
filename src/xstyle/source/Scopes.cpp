@@ -35,6 +35,24 @@ struct ScopeWalk {
     _hot inline void restart(void) {this->header.clear(); this->headerLine = NO_INDEX;}; // next declaration
 };
 
+// A class / struct head: the parentheses of a template list, of alignas or of the base list are not the ones of a function
+_hot static bool class_head_(const std::string& header)
+{
+    static const std::regex aligned(R"(\balignas\s*\((?:[^()]|\([^()]*\))*\))");
+    static const std::regex arguments(R"(<[^<>]*>)");
+    static const std::regex bases(R"((^|[^:]):([^:]|$))");
+    std::string head = std::regex_replace(header, aligned, "");
+    std::string previous;
+    std::smatch match;
+
+    while (head != previous) {
+        previous = head;
+        head = std::regex_replace(head, arguments, "");
+    }
+    if (std::regex_search(head, match, bases)) head.resize(static_cast<std::size_t>(match.position(0)) + static_cast<std::size_t>(match.length(1)));
+    return head.find('(') == std::string::npos;
+}
+
 // What is opened, from the text before the brace
 _hot static void kind_(xstyle::Brace& brace, const xstyle::Scope parent, const bool inBody, const xstyle::Scope lastClosed)
 {
@@ -56,7 +74,7 @@ _hot static void kind_(xstyle::Brace& brace, const xstyle::Scope parent, const b
         brace.kind = xstyle::Scope::Extern;
     } else if (std::regex_search(brace.header, enumHead) && brace.header.find('(') == std::string::npos) {
         brace.kind = xstyle::Scope::Enum;
-    } else if (std::regex_search(brace.header, classHead) && brace.header.find('(') == std::string::npos) {
+    } else if (std::regex_search(brace.header, classHead) && class_head_(brace.header)) {
         // Last match: template<class T> class Name
         for (std::sregex_iterator it(brace.header.begin(), brace.header.end(), classHead); it != std::sregex_iterator(); ++it) {
             brace.kind = (*it)[1].str() == "class" ? xstyle::Scope::Class : xstyle::Scope::Struct;

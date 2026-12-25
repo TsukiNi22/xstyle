@@ -176,6 +176,23 @@ _hot static void named_scope_(const xstyle::Brace& brace, xstyle::ProjectInfo& p
         if (!part.empty()) project.namespaces.insert(part);
 }
 
+// The declaration started on a line, up to its parameters, without what may hold parentheses before the name
+_hot static std::string declaration_(const std::vector<std::string>& code, const std::size_t line)
+{
+    static const std::regex noise(R"(\[\[[^\]]*\]\]|\b(?:_[a-z]\w*|alignas|decltype)\s*\((?:[^()]|\([^()]*\))*\)|<[^<>]*>)");
+    static constexpr std::size_t MAX_LINES = 5;
+    std::string text = code[line];
+
+    for (std::size_t i = line + 1; i < code.size() && i < line + MAX_LINES && text.find_first_of("(;{") == std::string::npos; ++i)
+        text += ' ' + code[i];
+    std::string previous;
+    while (text != previous) {
+        previous = text;
+        text = std::regex_replace(text, noise, " ");
+    }
+    return text;
+}
+
 _hot void xstyle::scan_scopes(const xstyle::SourceFile& source, xstyle::ProjectInfo& project)
 {
     static const std::regex staticMethod(R"(^[^;{=]*?\bstatic\b[^;{(=]*?\b(\w+)\s*\()");
@@ -188,7 +205,9 @@ _hot void xstyle::scan_scopes(const xstyle::SourceFile& source, xstyle::ProjectI
         const std::size_t b = source.getInfo()[i].brace;
         std::smatch match;
         if (b == NO_INDEX || (braces[b].kind != xstyle::Scope::Class && braces[b].kind != xstyle::Scope::Struct)) continue;
-        if (code[i].find("static") != std::string::npos && std::regex_search(code[i], match, staticMethod)) project.staticMethods.insert(braces[b].name + "::" + match[1].str());
+        if (code[i].find("static") == std::string::npos) continue;
+        const std::string declaration = declaration_(code, i);
+        if (std::regex_search(declaration, match, staticMethod)) project.staticMethods.insert(braces[b].name + "::" + match[1].str());
     }
 }
 
