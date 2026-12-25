@@ -40,12 +40,12 @@ on the `gh-pages` branch, also listed in [my-universe](https://tsukini22.github.
 | ---- | ------- | -------------- | --------------------- | --------------- |
 | `clang++` / `cmake` | C++20 / `>= 3.20` | `clang cmake` | `clang cmake` | `clang cmake` |
 | `libutils` | `5.x` (`>= 5.0.0`) | `libutils` | `libutils` | `libutils` |
-| `libx` | `>= 0.7.0` | `libx-op` (`libx-db`, `libx-as`: Debug, Asan) | from sources | `libx-op` |
+| `libx` | `>= 0.8.0` | `libx-op` (`libx-db`, `libx-as`: Debug, Asan) | from sources | `libx-op` |
 | GoogleTest (tests only) | any | `gtest-devel` | `libgtest-dev` | `gtest` |
 | `ccache` **[OPTIONAL]** | any | `ccache` | `ccache` | `ccache` |
 
 > [!IMPORTANT]
-> Building from sources: `libx` 0.7.0 links only with `libutils >= 5.3.0` (today in the `-pre` packages).
+> Building from sources: `libx` links only with `libutils >= 5.3.0` (today in the `-pre` packages).
 
 > [!NOTE]
 > The libutils checks read the installed headers: `/usr/include`, `/usr/local/include`, `~/.local/include`, `CPATH`, else
@@ -142,14 +142,18 @@ curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xstyle/main/setup.sh | ba
 | `-h`, `--help` | Display the usage |
 
 ## Windows
-`xstyle-windows-x64-setup.exe` (installs into `Program Files`, adds it to the `PATH`, uninstall from *Add or remove programs*) or `xstyle-windows-x64.zip` (unzip anywhere), from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest). The setup wants a folder of its own, and uninstalling removes only what it installed. Before uninstalling 1.7.3 or older, run a newer setup over it.
+`xstyle-windows-x64-setup.exe` (installs into `Program Files`, adds it to the `PATH`, uninstall from *Add or remove programs*) or `xstyle-windows-x64.zip` (unzip anywhere), from the [releases](https://github.com/TsukiNi22/xstyle/releases/latest). The setup wants a folder of its own, and uninstalling removes only what it installed. Before uninstalling 1.7.3 or older, run a newer setup over it. The setup is the one of [libx](https://github.com/TsukiNi22/libx); the DEB packages are built on Debian 13 and the Arch ones on Arch Linux.
 
 > [!NOTE]
 > Neither file is signed: SmartScreen warns at the first run (*More info* > *Run anyway*).
 
 Cross build from Linux (`mingw64-gcc-c++`, `mingw64-libutils`, `mingw64-libx-op`, `mingw64-openssl`, `zip`, `mingw32-nsis` for the setup):
 ```bash
-scripts/bundle_windows.sh --installer  # dist/xstyle-windows-x64.zip and -setup.exe
+cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
+cmake --build build-windows --parallel 2
+# with a checkout of libx in ../libx: the zip (xstyle.exe, its dll, their licences), then the setup
+bash ../libx/ci/scripts/bundle-windows.sh xstyle.exe dist/xstyle-windows-x64.zip LICENSE
+bash ../libx/ci/scripts/make-setup.sh --name xstyle --icon packaging/windows/xstyle.ico --license LICENSE --path dist/xstyle-windows-x64.zip
 ```
 
 ## Usage

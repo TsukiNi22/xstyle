@@ -54,77 +54,145 @@ jobs:
       - name: Build packages (Release)
         run: |
           set -e
-          cmake -S . -B build -DXSTYLE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }}
+          cmake -S . -B build -DXSTYLE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} -DX_PACKAGE_FORMATS=RPM
           cmake --build build --target package_release --parallel $(nproc)
         timeout-minutes: 6
 
       - name: Show ccache stats
         run: ccache -s
 
+      - name: Checkout the CI scripts of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
       - name: Check packages
-        run: |
-          set -euo pipefail
-          # Expected files: <base>-<variant>-<version>-Linux-<component>.<ext>, <dev>-<version>-Linux-headers[-<variant>].<ext>, <base>-<version>-Linux.<ext>
-          # (<version> = X.Y.Z or pre-X.Y.Z), the file base is the executable name, else the library one
-          LIB="lib${NAME#lib}"
-          if [ "$PACKAGE_BIN" = "ON" ]; then BASE="$NAME"; else BASE="$LIB"; fi
-          if [ "$PACKAGE_LIB" = "ON" ]; then DEV="$LIB-dev"; else DEV="$BASE-dev"; fi
-
-          check() { # <package> <file pattern>
-            for ext in rpm deb; do
-              pattern="${2//@ext@/$ext}"
-              FILE=$(find ./build -maxdepth 1 -name "$pattern" -print -quit)
-              if [ -z "$FILE" ]; then
-                echo "::error title=Missing package (${ext^^})::Package '$1' (.$ext) not found (pattern: $pattern)"
-                exit 1
-              fi
-              echo "✓ Package '$1' (.$ext) ok -> $(basename "$FILE")"
-            done
-          }
-
-          for variant in op db as; do
-            [ "$PACKAGE_BIN" = "ON" ] && check "$NAME-$variant" "$BASE-$variant-*-Linux-bin.@ext@"
-            [ "$PACKAGE_LIB" = "ON" ] && check "$LIB-$variant" "$BASE-$variant-*-Linux-lib.@ext@"
-            [ "$PACKAGE_DEV" = "ON" ] && [ "$PACKAGE_LIB" = "ON" ] && check "$DEV-$variant" "$DEV-*-Linux-headers-$variant.@ext@"
-          done
-          [ "$PACKAGE_DEV" = "ON" ] && check "$DEV" "$DEV-*-Linux-headers.@ext@"
-          check "$BASE" "$BASE-*-Linux.@ext@"
-
-      - name: Check packages (Arch)
-        run: |
-          set -euo pipefail
-          # Expected files: <package>-<pkgver>-<pkgrel>-<arch>.pkg.tar.zst, one per package (named like the RPM / DEB packages)
-          LIB="lib${NAME#lib}"
-          if [ "$PACKAGE_BIN" = "ON" ]; then BASE="$NAME"; else BASE="$LIB"; fi
-          if [ "$PACKAGE_LIB" = "ON" ]; then DEV="$LIB-dev"; else DEV="$BASE-dev"; fi
-
-          check() { # <package> <arch>
-            pattern="$1(-pre)?-[0-9.]+-[0-9]+-$2\.pkg\.tar\.zst"
-            FILE=$(find ./build -maxdepth 1 -regextype posix-extended -regex ".*/$pattern" -print -quit)
-            if [ -z "$FILE" ]; then
-              echo "::error title=Missing package (ARCH)::Package '$1' (.pkg.tar.zst) not found (pattern: $pattern)"
-              exit 1
-            fi
-            echo "✓ Package '$1' (.pkg.tar.zst) ok -> $(basename "$FILE")"
-          }
-
-          for variant in op db as; do
-            [ "$PACKAGE_BIN" = "ON" ] && check "$NAME-$variant" x86_64
-            [ "$PACKAGE_LIB" = "ON" ] && check "$LIB-$variant" x86_64
-            [ "$PACKAGE_DEV" = "ON" ] && [ "$PACKAGE_LIB" = "ON" ] && check "$DEV-$variant" any
-          done
-          [ "$PACKAGE_DEV" = "ON" ] && check "$DEV" any
-          check "$BASE" any
+        run: bash .libx/ci/scripts/check-packages.sh build rpm "$NAME" "$NAME-op" "$NAME-db" "$NAME-as"
 
       - name: Upload compiled packages
         uses: actions/upload-artifact@v6
         with:
           name: compiled-packages
-          path: |
-            build/*.rpm
-            build/*.deb
-            build/*.pkg.tar.zst
+          path: build/*.rpm
           retention-days: 1
+
+  # The shared libraries of a package are those of the system that builds it: DEB on Debian, Arch on Arch Linux
+  # (libutils and libx are built from their sources there)
+  build-packages-distributions:
+    strategy:
+      matrix:
+        include:
+          - { distribution: debian, image: 'debian:trixie', format: DEB, extension: deb }
+          - { distribution: arch, image: 'archlinux:latest', format: ARCH, extension: pkg.tar.zst }
+
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ${{ matrix.image }}
+
+    steps:
+      - name: Install git
+        run: |
+          if command -v apt-get > /dev/null; then
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git ca-certificates
+          else
+            pacman -Syu --noconfirm --needed git
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Checkout the CI scripts of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
+      - name: Cache libutils and libx
+        uses: actions/cache@v5
+        with:
+          path: .x-deps
+          key: x-deps-${{ matrix.distribution }}-libx-0.8.0
+
+      - name: Install the dependencies, libutils and libx
+        run: LIBX_SOURCE="$PWD/.libx" bash .libx/ci/scripts/build-deps.sh .x-deps
+        timeout-minutes: 60
+
+      - name: Build packages (Release)
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DXSTYLE_STABLE_RELEASE=${{ inputs.stable }} -DPACKAGE_RELEASE=${{ github.run_number }} \
+            -DX_PACKAGE_FORMATS=${{ matrix.format }}
+          cmake --build build --target package_release --parallel "$(nproc)"
+        timeout-minutes: 30
+
+      - name: Check packages
+        run: bash .libx/ci/scripts/check-packages.sh build ${{ matrix.extension }} "$NAME" "$NAME-op" "$NAME-db" "$NAME-as"
+
+      - name: Upload compiled packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-${{ matrix.distribution }}
+          path: build/*.${{ matrix.extension }}
+          retention-days: 1
+
+  # In a clean container of each distribution: the global package and its -op variant (the variants conflict with each
+  # other, one is installed at a time), then the program must run
+  check-install:
+    needs: [build-packages, build-packages-distributions]
+    strategy:
+      matrix:
+        include:
+          - { distribution: fedora, image: 'fedora:44', artifact: compiled-packages }
+          - { distribution: debian, image: 'debian:trixie', artifact: compiled-packages-debian }
+          - { distribution: arch, image: 'archlinux:latest', artifact: compiled-packages-arch }
+
+    runs-on: ${{ vars.RUNNER }}
+    defaults:
+      run:
+        shell: bash
+
+    container:
+      image: ${{ matrix.image }}
+
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: packages
+
+      - name: Install and run
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          cd packages
+          case "${{ matrix.distribution }}" in
+            fedora)
+              files=("$NAME"-op-*-bin.rpm "$NAME"-[0-9]*-Linux.rpm "$NAME"-pre-[0-9]*-Linux.rpm)
+              dnf install -y -q "${files[@]/#/./}"
+              ;;
+            debian)
+              files=("$NAME"-op-*-bin.deb "$NAME"-[0-9]*-Linux.deb "$NAME"-pre-[0-9]*-Linux.deb)
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${files[@]/#/./}"
+              ;;
+            arch)
+              files=("$NAME"-op-*.pkg.tar.zst "$NAME"-[0-9]*.pkg.tar.zst "$NAME"-pre-[0-9]*.pkg.tar.zst)
+              pacman -Syu --noconfirm > /dev/null
+              pacman -U --noconfirm "${files[@]}"
+              ;;
+          esac
+          "$NAME" --version
 
   build-packages-windows:
     runs-on: ${{ vars.RUNNER }}
@@ -141,12 +209,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Checkout the CI scripts of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
       - name: Install libx
         run: |
           set -euo pipefail
-          curl -fsSL https://tsukini22.github.io/my-universe/install.sh | bash -s -- --no-sudo --only libx
-          dnf install -y mingw64-libx-op mingw64-libx-db
-          dnf upgrade -y '*libutils*' # libx links with the libutils it was built with (>= 5.3.0)
+          bash .libx/ci/scripts/add-package-source.sh
+          dnf install -y mingw64-libx-op mingw64-openssl
+          command -v zip > /dev/null || dnf install -y zip
+          command -v unzip > /dev/null || dnf install -y unzip
+          command -v makensis > /dev/null || dnf install -y mingw32-nsis
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -156,15 +233,21 @@ jobs:
           restore-keys: |
             ccache-mingw64-
 
-      - name: Build the Windows zip and installer (xstyle.exe + its dll, setup)
+      - name: Build xstyle.exe (MinGW-w64)
         run: |
           set -euo pipefail
-          command -v zip > /dev/null || dnf install -y zip
-          command -v makensis > /dev/null || dnf install -y mingw32-nsis
-          JOBS=$(nproc) scripts/bundle_windows.sh --installer
-          test -f dist/xstyle-windows-x64.zip
-          test -f dist/xstyle-windows-x64-setup.exe
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
+          cmake --build build --parallel "$(nproc)"
         timeout-minutes: 8
+
+      - name: Build the Windows zip (xstyle.exe + its dll)
+        run: bash .libx/ci/scripts/bundle-windows.sh xstyle.exe dist/xstyle-windows-x64.zip LICENSE
+
+      - name: Make the setup.exe
+        id: setup
+        run: >-
+          bash .libx/ci/scripts/make-setup.sh --name xstyle --icon packaging/windows/xstyle.ico --license LICENSE --path
+          dist/xstyle-windows-x64.zip
 
       - name: Upload the zip and the installer (attached to the release)
         uses: actions/upload-artifact@v6
@@ -179,11 +262,14 @@ jobs:
   smoke-windows:
     needs: build-packages-windows
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
+      - name: Checkout the CI scripts of libx
         uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
 
       - name: Download the installer
         uses: actions/download-artifact@v7
@@ -191,15 +277,26 @@ jobs:
           name: compiled-packages-windows-files
           path: dist
 
+      # Beside --version and --help: the check of a file with one issue, in a folder with a space and an accent
       - name: Install, run, uninstall
         shell: pwsh
-        run: scripts/smoke_windows.ps1 -Setup "$PWD/dist/xstyle-windows-x64-setup.exe"
-        timeout-minutes: 10
+        env:
+          APP_COMMAND: |
+            $work = Join-Path $env:TEMP "xstyle smoke é"
+            New-Item -ItemType Directory -Force -Path $work | Out-Null
+            Set-Content -Path (Join-Path $work "sample.py") -Value "x = 1  "
+            $report = (& $env:SMOKE_EXE "--rtk" $work) -join "`n"
+            if ($LASTEXITCODE -ne 1 -or $report -notmatch "G-TRAILING") { throw "the check failed ($LASTEXITCODE): $report" }
+            Remove-Item -Recurse -Force $work
+            $global:LASTEXITCODE = 0
+        run: |
+          .libx/ci/scripts/smoke-setup.ps1 -Setup "dist/xstyle-windows-x64-setup.exe" -App xstyle -Exe xstyle.exe `
+            -PathEntry true -AppCommand $env:APP_COMMAND
 
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
   sync-online-packages:
-    needs: [build-packages, smoke-windows]
-    if: needs.build-packages.result == 'success' && needs.smoke-windows.result == 'success'
+    needs: [check-install, smoke-windows]
+    if: needs.check-install.result == 'success' && needs.smoke-windows.result == 'success'
     permissions:
       contents: write
 

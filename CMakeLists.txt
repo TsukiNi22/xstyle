@@ -69,7 +69,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Moderne compilation -fPIE
 # =========================
 set(LIBUTILS_VERSION 5.0.0) # Minimal libutils (its own major only: 5.x, Windows packages mingw64-libutils*)
 find_package(utils ${LIBUTILS_VERSION} CONFIG REQUIRED) # Check utils dependencies existance
-set(LIBX_VERSION 0.7) # Minimal libx (its app section: run_command)
+set(LIBX_VERSION 0.8) # Minimal libx (its app section: run_command)
 find_package(libx ${LIBX_VERSION} CONFIG REQUIRED COMPONENTS app)
 find_program(CCACHE_PROGRAM ccache) # Used for cache during compilation
 if (CCACHE_PROGRAM)
@@ -97,12 +97,6 @@ set(SRC
     # Entry
     src/xstyle/main.cpp
 )
-if(WIN32)
-    enable_language(RC)
-    configure_file(packaging/windows/xstyle.rc.in ${CMAKE_BINARY_DIR}/xstyle.rc @ONLY)
-    list(APPEND SRC ${CMAKE_BINARY_DIR}/xstyle.rc)
-endif()
-
 # Shared by the executable and the library (the <name>_lib target when both exist)
 set(SRC_SHARED
     # Command line
@@ -284,6 +278,11 @@ add_custom_target(package_release
 # =========================
 # Dependencies
 # =========================
+# Icon, manifest (UTF-8 code page, long paths, no elevation) and version of xstyle.exe
+if(WIN32 AND XSTYLE_PACKAGE_BIN)
+    include(${libx_CMAKE_DIR}/XWindows.cmake)
+    x_windows_resources(${TARGET} ICON packaging/windows/xstyle.ico DESCRIPTION "xstyle - coding style checker" COPYRIGHT "MIT")
+endif()
 foreach(target ${COMPILED_TARGETS})
     target_include_directories(${target} PRIVATE ${CMAKE_BINARY_DIR}/generated) # xstyle/Font.hpp
 endforeach()
@@ -499,17 +498,36 @@ set(CPACK_PACKAGE_CONTACT "contact@tsukini.studio")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 
-set(CPACK_GENERATOR "RPM;DEB")
 set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_SOURCE_DIR}/cmake/package/CPackProjectConfig.cmake") # install prefix per generator
 
-# Arch Linux (pacman): CPack External generator, one .pkg.tar.zst per component written by cmake/package/CPackArch.cmake
+# The shared libraries of a package are those of the system that builds it: the CI builds each format in its own
+# distribution, with X_PACKAGE_FORMATS set to this format
+set(X_PACKAGE_FORMATS "" CACHE STRING "Formats of the packages: RPM, DEB, ARCH (empty: all of them)")
+set(FORMATS ${X_PACKAGE_FORMATS})
 find_program(BSDTAR_PROGRAM bsdtar)
-if(NOT WIN32 AND BSDTAR_PROGRAM)
-    list(APPEND CPACK_GENERATOR "External")
+if(NOT FORMATS)
+    set(FORMATS RPM DEB)
+    if(NOT WIN32 AND BSDTAR_PROGRAM)
+        list(APPEND FORMATS ARCH)
+    elseif(NOT WIN32)
+        message(STATUS "Arch packages skipped: bsdtar (libarchive) not found")
+    endif()
+elseif("ARCH" IN_LIST FORMATS AND (WIN32 OR NOT BSDTAR_PROGRAM))
+    message(FATAL_ERROR "Arch packages need bsdtar (libarchive) and a Linux build")
+endif()
+
+# Arch Linux (pacman): CPack External generator, one .pkg.tar.zst per component written by cmake/package/CPackArch.cmake
+set(CPACK_GENERATOR ${FORMATS})
+if("ARCH" IN_LIST FORMATS)
+    list(TRANSFORM CPACK_GENERATOR REPLACE "^ARCH$" "External")
     set(CPACK_EXTERNAL_ENABLE_STAGING ON)
     set(CPACK_EXTERNAL_PACKAGE_SCRIPT "${CMAKE_SOURCE_DIR}/cmake/package/CPackArch.cmake")
-elseif(NOT WIN32)
-    message(STATUS "Arch packages skipped: bsdtar (libarchive) not found")
+endif()
+
+# DEB built on Debian: the dependencies of the program are read from its shared libraries
+find_program(SHLIBDEPS_PROGRAM dpkg-shlibdeps)
+if(NOT WIN32 AND SHLIBDEPS_PROGRAM AND EXISTS "/etc/debian_version")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 endif()
 
 # Windows (cross compiled): mingw64-*, installed in the MinGW sysroot (found by the MinGW toolchain)
