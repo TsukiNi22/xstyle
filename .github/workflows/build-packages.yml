@@ -127,15 +127,24 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .x-deps
-          key: x-deps-${{ matrix.distribution }}-libx-0.8.0-all-types
+          key: x-deps-${{ matrix.distribution }}-libx-0.8.0-all-variants
 
       - name: Install the dependencies, libutils and libx
-        # The -db and -as variants need the Debug and Asan libutils: first run without LIBX_SOURCE (every libutils
-        # build type), the second one installs libx
+        # The -db and -as variants need the Debug and Asan libutils and libx: first run without LIBX_SOURCE (every
+        # libutils build type), the second one installs the Optimized libx, the two others are built here
         run: |
           set -euo pipefail
           bash .libx/ci/scripts/build-deps.sh .x-deps
           LIBX_SOURCE="$PWD/.libx" bash .libx/ci/scripts/build-deps.sh .x-deps
+          if [[ ! -e .x-deps/libx-variants.tar ]]; then
+            for type in Debug Asan; do
+              cmake -S .libx -B "/tmp/libx-$type" -DCMAKE_BUILD_TYPE="$type" -DCMAKE_INSTALL_PREFIX=/usr -DX_STRICT=ON
+              cmake --build "/tmp/libx-$type" --parallel "$(nproc)"
+              DESTDIR=/tmp/libx-variants cmake --install "/tmp/libx-$type"
+            done
+            tar -C /tmp/libx-variants -cf .x-deps/libx-variants.tar usr
+          fi
+          tar -C / --no-overwrite-dir -xf .x-deps/libx-variants.tar
         timeout-minutes: 60
 
       - name: Build packages (Release)
