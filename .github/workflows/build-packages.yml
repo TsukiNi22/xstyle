@@ -8,6 +8,11 @@ on:
         required: true
         type: string
         default: 'OFF'
+      publish:
+        description: "'OFF': build, install and test the packages only, nothing is pushed to gh-pages"
+        required: false
+        type: string
+        default: 'ON'
 
 concurrency:
   group: packages-${{ github.repository }}
@@ -296,7 +301,7 @@ jobs:
   # >>> gh-pages >>> (removed by setup.sh without the gh-pages option: the packages stay as artifacts of the run)
   sync-online-packages:
     needs: [check-install, smoke-windows]
-    if: needs.check-install.result == 'success' && needs.smoke-windows.result == 'success'
+    if: inputs.publish != 'OFF' && needs.check-install.result == 'success' && needs.smoke-windows.result == 'success'
     permissions:
       contents: write
 
