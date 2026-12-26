@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v1.8.2 - 2026-12-26
+### Changed
+- `ASM-INDENT`: the items without label under a data label (a table) may be indented one level more than it (4 or 8 spaces, all of them like the first one), `--fix` no more moves them back
+
 ## v1.8.1 - 2026-12-26
 ### Changed
 - `ASM-DATA-NAME`: a leading / trailing `_` is allowed on the data labels (`_argc`, `__array_start`), upper case and register names still reported
