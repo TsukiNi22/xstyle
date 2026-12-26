@@ -155,6 +155,11 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf 'section .rodata\\n    _msg: db 1\\n    _msg_size equ $ - _msg\\n    msg_len equ $-_msg\\n    __table_: db 2\\n    _Bad: db 3\\n    rax: db 4\\n    _other equ 5\\n\\nsection .text\\n    global f\\n\\nf:\\n    jz ._exit\\n    jz ._Bad\\n._Bad:\\n    nop\\n._exit:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-DATA-NAME,ASM-CONST-NAME,ASM-LABEL-NAME $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.AsmUnderscore PROPERTIES PASS_REGULAR_EXPRESSION "6:5 ASM-DATA-NAME.*_bad.*7:5 ASM-DATA-NAME.*8:5 ASM-CONST-NAME.*16:1 ASM-LABEL-NAME.*= 4 issues")
+    # Assembly tables: the items under a data label at 4 or 8, all like the first one; without label above, at 4
+    add_test(NAME Cli.AsmTableIndent
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .data\\n        dw 9\\n    a:\\n        dw 1\\n\\n        ; note\\n        dw 2\\n    dw 3\\n    b:\\n    dw 4\\n        dw 5\\n    c: dw 6\\n        dw 7\\n    d:\\n      dw 8\\n        e: dw 1\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-INDENT $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmTableIndent PROPERTIES PASS_REGULAR_EXPRESSION "2:1 ASM-INDENT.*8:1 ASM-INDENT.*11:1 ASM-INDENT.*15:1 ASM-INDENT.*16:1 ASM-INDENT.*= 5 issues")
     # Suppression comments: off / on region, ignore-next N, skip-file (not counted)
     add_test(NAME Cli.Directives
         COMMAND sh -c "d=$(mktemp -d) && printf 'a = 1  \\n# xstyle: off G-TRAILING\\nb = 2  \\n# xstyle: on\\nc = 3  \\n# xstyle: ignore-next 2\\nd = 4  \\ne = 5  \\nf = 6  \\n' > $d/f.py && printf '# xstyle: skip-file\\nx = 1  \\n' > $d/g.py && $0 --rtk --r34 -c G-TRAILING $d; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>

@@ -123,6 +123,7 @@ _hot void indentation_(const xstyle::SourceFile& file, const std::vector<AsmLine
     // Section / function label: 0; section content, global / extern / instructions: 4
     // A loop label (target of a backward jump): at the level of its code, its body one more up to its last backward jump
     // Another local label (.exit, a forward jump): one level less than the code around it, the code after it stays at its level
+    // Data: 4; the items without label under a data label: 4 or 8 (a table), all of them like the first one
     // A comment alone on its line is not checked (commented code, a note for the line above or below)
     const std::vector<std::string>& text = file.getLines();
     std::string section;
@@ -131,6 +132,7 @@ _hot void indentation_(const xstyle::SourceFile& file, const std::vector<AsmLine
         std::size_t end; // its last backward jump
     };
     std::vector<Loop> loops;
+    std::size_t table = NO_INDEX; // level of the items under the last data label, NO_INDEX: no label yet, 0: no item yet
     std::vector<std::size_t> levels(lines.size(), NO_INDEX); // expected indent of each line checked
 
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -143,10 +145,17 @@ _hot void indentation_(const xstyle::SourceFile& file, const std::vector<AsmLine
         if (line.kind == Kind::Section) {
             section = section_name_(line);
             loops.clear();
+            table = NO_INDEX;
         } else if (section.empty()) {
             expected = 0; // before any section: extern, constants...
         } else if (!code) {
             expected = 4;
+            if (!line.label.empty()) {
+                table = 0;
+            } else if (line.kind == Kind::Data && table != NO_INDEX) {
+                if (table == 0) table = xstyle::indentation(text[i]).size() == 8 ? 8 : 4;
+                expected = table;
+            }
         } else if (line.kind == Kind::Code && !line.label.empty() && !line.label.starts_with(".")) {
             loops.clear(); // a function
         } else if (line.kind == Kind::Code && !line.label.empty()) {
