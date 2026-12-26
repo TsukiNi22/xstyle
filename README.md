@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.7.5): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.8.1): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -463,10 +463,10 @@ Languages: `*` = every file checked.
 | `ASM-INDENT` | minor | auto | asm | Indentation: section / function label at 0, their content at 4; a loop label at the level of its code, its body (up to its last backward jump) one more; another local label (.exit) one level less than the code around it; a comment alone on its line is not checked |
 | `ASM-COMMENT-ALIGN` | negligible | auto | asm | Trailing ; comments of consecutive lines not aligned on one column (only when 3 lines or more end on the column; lines already aligned together kept, a line can join them; up to 3 spaces before a moved ; once aligned: minor, 4-5: negligible, 6 or more: not reported) |
 | `ASM-CASE` | negligible | auto | asm | Mnemonic, register, size or directive not in lower case (MOV RAX -> mov rax) |
-| `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case) |
+| `ASM-LABEL-NAME` | minor | - | asm | Label not in snake_case (local: .snake_case), a leading / trailing _ allowed (_name, ._name) |
 | `ASM-LOCAL-LABEL` | minor | - | asm | Label only jumped to from its function: make it local (.name) |
-| `ASM-CONST-NAME` | minor | - | asm | equ constant not in UPPER_SNAKE, %define / %assign / %macro not in snake_case / UPPER_SNAKE (a leading / trailing _ allowed), alias of a label (exit equ _start.exit) not in snake_case |
-| `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case (no leading _) or named like a register |
+| `ASM-CONST-NAME` | minor | - | asm | equ constant not in UPPER_SNAKE (the size of a data item, msg_size equ $ - msg, may be snake_case), %define / %assign / %macro not in snake_case / UPPER_SNAKE (a leading / trailing _ allowed), alias of a label (exit equ _start.exit) not in snake_case |
+| `ASM-DATA-NAME` | minor | - | asm | Data label (.data / .rodata / .bss) not in snake_case (a leading / trailing _ allowed) or named like a register |
 | `ASM-DATA-ALIGN` | unforgivable | force | asm | Data item (dw / dd / dq / do / dy / dz, resX, times) not aligned on its size in its section (offset counted from the start of the section, align / alignb followed, constants of the %include files evaluated) or in a section aligned on less (NASM: .data / .rodata / .bss 4, another name 1): alignb N inserted before it with --force |
 | `ASM-DATA-STRADDLE` | unforgivable | force | asm | Small reservation (resX / times, 2 to 8 bytes) crossing an 8 bytes boundary in its section (resb 7 then resb 2), or able to cross it in a section aligned on less than 8: a padding-free order of the section proposed when one exists, alignb N inserted before it with --force |
 | `ASM-DATA-SIZE` | unforgivable | - | asm | global name:data N whose N is not the number of bytes reserved after name (up to the next label, align or section) |

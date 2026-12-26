@@ -66,24 +66,27 @@ _hot static std::unordered_set<std::string> defined_(const std::vector<AsmLine>&
 }
 
 // Names (a leading / trailing _ always allowed): equ in UPPER_SNAKE, %define / %xdefine / %assign / %macro in snake_case or UPPER_SNAKE,
-// an alias of a label (exit equ _start.exit) named like a label
+// an alias of a label (exit equ _start.exit) named like a label, the size of a data item (msg_size equ $ - msg) named like it or in UPPER_SNAKE
 _hot static void constant_name_(const xstyle::SourceFile& file, const std::size_t i, const AsmLine& line, const std::unordered_set<std::string>& symbols,
     xstyle::check::Issues& issues)
 {
     static const std::regex identifier(R"(^[A-Za-z_.?$@][\w.?$@#~]*$)");
+    static const std::regex distance(R"(^\(?\s*\$\s*-\s*[A-Za-z_.])"); // $ - label
     std::string constant;
     bool macro = false;
     bool alias = false;
+    bool size = false;
 
     if (line.kind == Kind::Data && line.word == "equ") {
         constant = line.label;
         alias = std::regex_match(line.argument, identifier) && (symbols.contains(line.argument) || line.argument.find('.', 1) != std::string::npos);
+        size = std::regex_search(line.argument, distance);
     }
     if (line.kind == Kind::Preprocessor && (line.word == "%define" || line.word == "%xdefine" || line.word == "%assign" || line.word == "%macro" || line.word == "%imacro")) {
         constant = line.argument.substr(0, line.argument.find_first_of(" \t("));
         macro = true;
     }
-    const bool valid = alias ? snake_(constant) : upper_snake_(constant) || (macro && snake_(constant));
+    const bool valid = alias ? snake_(constant) : upper_snake_(constant) || ((macro || size) && snake_(constant));
     if (constant.empty() || constant.find('%') != std::string::npos || valid) return; // a name built by a macro (%1_size) is not checked
     const std::size_t column = file.getCode()[i].find(constant);
     issues.add(file, i, column == std::string::npos ? 0 : column, "ASM-CONST-NAME",
@@ -93,17 +96,13 @@ _hot static void constant_name_(const xstyle::SourceFile& file, const std::size_
             : "rename it in UPPER_SNAKE (a leading / trailing _ allowed)");
 }
 
-// Data labels: snake_case without leading _, never a register name
+// Data labels: snake_case (a leading / trailing _ allowed), never a register name
 _hot static void data_name_(const xstyle::SourceFile& file, const std::size_t i, const AsmLine& line, xstyle::check::Issues& issues)
 {
-    static const std::regex data(R"(^[a-z][a-z0-9_]*$)");
-
-    if (line.kind != Kind::Data || line.word == "equ" || line.label.empty() || (std::regex_match(line.label, data) && !register_name_(line.label))) return;
-    const std::string snake = to_snake_(line.label);
-    const std::string suggestion = snake.find_first_not_of('_') == std::string::npos ? snake : snake.substr(snake.find_first_not_of('_'));
+    if (line.kind != Kind::Data || line.word == "equ" || line.label.empty() || (snake_(line.label) && !register_name_(line.label))) return;
     issues.add(file, i, line.labelColumn, "ASM-DATA-NAME",
-        "Data label " + line.label + (register_name_(line.label) ? " is a register name" : line.label.starts_with("_") ? " starts with _" : " not in snake_case"),
-        register_name_(line.label) ? "rename it (" + line.label + "_value...)" : "rename it " + suggestion);
+        "Data label " + line.label + (register_name_(line.label) ? " is a register name" : " not in snake_case"),
+        register_name_(line.label) ? "rename it (" + line.label + "_value...)" : "rename it " + to_snake_(line.label));
 }
 
 _hot static void references_(const std::size_t i, const AsmLine& line, LabelUses& uses) // the labels an instruction refers to
@@ -154,7 +153,7 @@ _hot static std::vector<AsmFunction> labelled_functions_(const xstyle::SourceFil
 /* checks: names */
 _hot std::vector<AsmFunction> names_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, xstyle::check::Issues& issues)
 {
-    static const std::regex local(R"(^\.\.?@?[a-z][a-z0-9_]*$)");
+    static const std::regex local(R"(^\.\.?@?_*[a-z][a-z0-9_]*$)");
     const std::unordered_set<std::string> symbols = defined_(lines);
     LabelUses uses;
     std::string section;
@@ -175,7 +174,7 @@ _hot std::vector<AsmFunction> names_(const xstyle::SourceFile& file, const std::
     }
     std::vector<AsmFunction> functions = labelled_functions_(file, lines, uses, issues);
 
-    // Local labels: .snake_case
+    // Local labels: .snake_case (._name allowed)
     for (std::size_t i = 0; i < lines.size(); ++i)
         if (lines[i].kind == Kind::Code && lines[i].label.starts_with(".") && !std::regex_match(lines[i].label, local))
             issues.add(file, i, lines[i].labelColumn, "ASM-LABEL-NAME", "Local label " + lines[i].label + " not in snake_case",

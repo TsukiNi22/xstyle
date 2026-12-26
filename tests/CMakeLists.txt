@@ -150,6 +150,11 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf '%%assign _index 0\\n%%define name_ 1\\n%%macro _set_args 0\\n%%endmacro\\n_SIZE equ 8\\nlower equ 1\\nMixed_Name equ 2\\n\\nsection .text\\n    global f\\n\\n    ;jmp f\\nf:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-CONST-NAME,ASM-INDENT $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.AsmNames PROPERTIES PASS_REGULAR_EXPRESSION "6:1 ASM-CONST-NAME.*7:1 ASM-CONST-NAME.*= 2 issues")
+    # Assembly data / local labels: a leading _ allowed (_argc, ._exit), the size of a data item in snake_case, a register name / upper case still reported
+    add_test(NAME Cli.AsmUnderscore
+        COMMAND sh -c "d=$(mktemp -d) && printf 'section .rodata\\n    _msg: db 1\\n    _msg_size equ $ - _msg\\n    msg_len equ $-_msg\\n    __table_: db 2\\n    _Bad: db 3\\n    rax: db 4\\n    _other equ 5\\n\\nsection .text\\n    global f\\n\\nf:\\n    jz ._exit\\n    jz ._Bad\\n._Bad:\\n    nop\\n._exit:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-DATA-NAME,ASM-CONST-NAME,ASM-LABEL-NAME $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmUnderscore PROPERTIES PASS_REGULAR_EXPRESSION "6:5 ASM-DATA-NAME.*_bad.*7:5 ASM-DATA-NAME.*8:5 ASM-CONST-NAME.*16:1 ASM-LABEL-NAME.*= 4 issues")
     # Suppression comments: off / on region, ignore-next N, skip-file (not counted)
     add_test(NAME Cli.Directives
         COMMAND sh -c "d=$(mktemp -d) && printf 'a = 1  \\n# xstyle: off G-TRAILING\\nb = 2  \\n# xstyle: on\\nc = 3  \\n# xstyle: ignore-next 2\\nd = 4  \\ne = 5  \\nf = 6  \\n' > $d/f.py && printf '# xstyle: skip-file\\nx = 1  \\n' > $d/g.py && $0 --rtk --r34 -c G-TRAILING $d; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
