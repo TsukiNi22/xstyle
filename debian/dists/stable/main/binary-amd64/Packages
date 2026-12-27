@@ -343,6 +343,25 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
 Description: Coding style checker / fixer (global)
 
+Package: xstyle
+Version: 1.9.0-1
+Architecture: amd64
+Maintainer: TsukiNi22
+Installed-Size: 4
+Depends: xstyle-op (>= 1.9.0)
+Conflicts: xstyle-pre
+Breaks: xstyle-pre
+Replaces: xstyle-pre (<= 1.9.0)
+Filename: pool/main/xstyle-1.9.0-Linux.deb
+Size: 618
+MD5sum: add7af7894f952f3aa423394fe386576
+SHA1: cbabd2f10f7f1984c1696c16e856a1ea67fb57a9
+SHA256: a8ec05e96e730cdd49a251f1f5dfca6f795314ee9d0ad4c8d9d83f14839e9a5d
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (global)
+
 Package: xstyle-as
 Version: 1.0.0-1
 Maintainer: TsukiNi22
@@ -667,6 +686,25 @@ Size: 13414838
 MD5sum: 4b9907cad293b4a67ae3b9a150d56ef4
 SHA1: debac079154f48652a2e630aab8fc6e7f3baf002
 SHA256: 1c57498553f8bbca9f6062a79511c86c111917207142105474279f16c84f9c14
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (asan)
+
+Package: xstyle-as
+Version: 1.9.0-1
+Architecture: amd64
+Maintainer: TsukiNi22
+Installed-Size: 42054
+Depends: libc6 (>= 2.38), libgcc-s1 (>= 3.3), libssl3t64 (>= 3.0.0), libstdc++6 (>= 13.1)
+Conflicts: xstyle-db, xstyle-db-pre, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Breaks: xstyle-db, xstyle-db-pre, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Replaces: xstyle-as-pre (<= 1.9.0)
+Filename: pool/main/xstyle-as-1.9.0-Linux-bin.deb
+Size: 13478532
+MD5sum: 3f22c2d8bc2ba1a35fdfc6120dab441f
+SHA1: 4aa4982879b95efa46dba68a212bdd9e391d49c7
+SHA256: 047c12fe2a63ad0d2398be32453b81900c85bf28495997123d604e2a773ec956
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
@@ -1100,6 +1138,26 @@ Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
 Description: Coding style checker / fixer (debug)
 
+Package: xstyle-db
+Version: 1.9.0-1
+Architecture: amd64
+Maintainer: TsukiNi22
+Installed-Size: 32482
+Depends: libc6 (>= 2.38), libgcc-s1 (>= 3.0), libssl3t64 (>= 3.0.0), libstdc++6 (>= 13.1)
+Suggests: gdb
+Conflicts: xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Breaks: xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op, xstyle-op-pre
+Replaces: xstyle-db-pre (<= 1.9.0)
+Filename: pool/main/xstyle-db-1.9.0-Linux-bin.deb
+Size: 10642222
+MD5sum: adf9a40bc2034965c6c839e279b83603
+SHA1: 03ed58400b35ac2d53678e0f85ffcf54fee7568c
+SHA256: d31ff56c763105fdceb491d7bfa1414770f2028c4b14d62f22f6adbfd38ea37a
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (debug)
+
 Package: xstyle-db-pre
 Version: 1.1.0-2
 Maintainer: TsukiNi22
@@ -1509,6 +1567,25 @@ Size: 939824
 MD5sum: bdee339d9a050a8436455d87c6e22967
 SHA1: 0839d6929b9419369c29a62b9fee13876edf3c50
 SHA256: 6e1a1733d6fe08b33c856cfa6acb1420748b63ff8e73f17c2caeef739f8e258f
+Section: devel
+Priority: optional
+Homepage: https://github.com/TsukiNi22/xstyle
+Description: Coding style checker / fixer (optimized)
+
+Package: xstyle-op
+Version: 1.9.0-1
+Architecture: amd64
+Maintainer: TsukiNi22
+Installed-Size: 2518
+Depends: libc6 (>= 2.38), libgcc-s1 (>= 3.0), libssl3t64 (>= 3.0.0), libstdc++6 (>= 13.1)
+Conflicts: xstyle-db, xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op-pre
+Breaks: xstyle-db, xstyle-db-pre, xstyle-as, xstyle-as-pre, xstyle-op-pre
+Replaces: xstyle-op-pre (<= 1.9.0)
+Filename: pool/main/xstyle-op-1.9.0-Linux-bin.deb
+Size: 952152
+MD5sum: c57356ade49594a1bb40aceca3120900
+SHA1: f3e08210d882265e4dbe27c6cee1f378fdc25ae3
+SHA256: 71726b2412fbf2996026152c6b5fefbea77b0a08292e97aa2acaf46dd9e42457
 Section: devel
 Priority: optional
 Homepage: https://github.com/TsukiNi22/xstyle
