@@ -161,7 +161,8 @@ struct ProjectInfo {
     bool isLibutils = false; // the project is libutils itself
     std::vector<xstyle::Migration> migrations; // parsed from the installed headers
     std::unordered_set<std::string> attributeMacros; // _hot, _cold... (installed headers or fallback)
-    bool cProject = false; // .c sources and no C++ ones in the whole project: its .h are C
+    bool cProject = false; // C / assembly sources and no C++ ones outside of the tests in the whole project: its .h are C
+    bool cppTests = false; // C++ sources in the tests of a cProject: a .h holding C++ stays C++
     std::unordered_set<std::string> returning; // free functions of the project returning a value (their result must be used or cast to (void))
     std::unordered_set<std::string> voidFunctions; // free functions of the project returning void (a name in both sets is ambiguous: never reported)
     std::unordered_set<std::string> helpers; // unqualified free functions named name_ (declared in a header: called without this->)

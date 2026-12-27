@@ -90,11 +90,26 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && mkdir -p $d/src $d/include && printf 'int f(void);\\n' > $d/src/f.c && printf 'typedef int f_t;\\n' > $d/include/f.h && cd $d && $0 --rtk --r34 -c TYPEDEF include; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.HeaderOfCProject PROPERTIES PASS_REGULAR_EXPRESSION "= 0 issues" FAIL_REGULAR_EXPRESSION "TYPEDEF ")
+    # A .h written for C in a C++ project is C (typedef struct / enum, __cplusplus tested), one holding C++ stays C++
+    add_test(NAME Cli.CHeaderOfCppProject
+        COMMAND sh -c "d=$(mktemp -d) && cd $d && printf 'int f(void);\\n' > f.cpp && printf 'typedef enum a_e {\\n    A,\\n} a_t;\\n' > a.h && printf '#ifdef __cplusplus\\nextern \\042C\\042 {\\n#endif\\ntypedef int b_t;\\n#ifdef __cplusplus\\n}\\n#endif\\n' > b.h && printf 'namespace n {\\ntypedef struct c_s {\\n    int v;\\n} c_t;\\n}\\n' > c.h && printf 'typedef int d_t;\\n' > d.h && $0 --rtk --r34 -c CPP-TYPEDEF,CPP-CLASS-NAME .; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.CHeaderOfCppProject PROPERTIES PASS_REGULAR_EXPRESSION ">c.h.*2:1 CPP-TYPEDEF.*2:16 CPP-CLASS-NAME.*>d.h.*1:1 CPP-TYPEDEF.*= 3 issues" FAIL_REGULAR_EXPRESSION ">a.h;>b.h")
     # The C only rules: names, pointer dereferenced before its check
     add_test(NAME Cli.CRules
         COMMAND sh -c "d=$(mktemp -d) && printf 'typedef struct Node {\\n    int v;\\n} Node;\\n\\nint getValue(Node* node)\\n{\\n    return node->v;\\n}\\n' > $d/f.c && $0 --rtk --r34 -c C-TYPE-NAME,C-FUNC-NAME,C-PTR-CHECK $d/f.c; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.CRules PROPERTIES PASS_REGULAR_EXPRESSION "= 4 issues")
+    # The C versions of the C++ rules: typedef, fields, NULL, auto, one-liners (no ; after them)
+    add_test(NAME Cli.CTwinRules
+        COMMAND sh -c "d=$(mktemp -d) && printf 'struct node_s {\\n    int nodeValue;\\n    int ok, *next[2];\\n    void (*onEvent)(int id);\\n};\\n\\ntypedef struct good_s {\\n    unsigned int bits: 3;\\n} good_t;\\n\\nstatic inline int one(void) { return 1; };\\nstatic inline int three(void) {return 3;}\\n' > $d/f.h && printf 'void f(void)\\n{\\n    char* p = nullptr;\\n    auto x = 1;\\n}\\n' > $d/f.c && cd $d && $0 --rtk --r34 -c C-TYPEDEF,C-MEMBER-NAME,C-NULL,C-AUTO,C-ONE-LINER,C-ONELINER-ALIGN . && true; $0 --rtk --r34 --fix C-NULL,C-ONE-LINER,C-ONELINER-ALIGN . > /dev/null; grep -h -e NULL -e inline f.c f.h; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.CTwinRules PROPERTIES PASS_REGULAR_EXPRESSION "C-NULL.*C-AUTO.*1:1 C-TYPEDEF.*2:9 C-MEMBER-NAME.*4:12 C-MEMBER-NAME.*C-ONE-LINER.*C-ONELINER-ALIGN.*char\\* p = NULL;.*one\\(void\\)   {return 1;}\n.*three\\(void\\) {return 3;}" FAIL_REGULAR_EXPRESSION "Field ok;Field next;Field bits;CPP-")
+    # The .h of an assembly library tested in C++ are C, the ones of its tests holding C++ stay C++
+    add_test(NAME Cli.HeaderOfAsmProject
+        COMMAND sh -c "d=$(mktemp -d) && mkdir $d/tests && cd $d && printf 'section .text\\n' > f.asm && printf 'int f(void);\\n' > f.h && printf 'int g(void);\\n' > tests/g.cpp && printf 'class A {};\\n' > tests/h.h && $0 --rtk --r34 -r -c C-GUARD-MISSING,CPP-GUARD-MISSING .; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.HeaderOfAsmProject PROPERTIES PASS_REGULAR_EXPRESSION ">f.h.* C-GUARD-MISSING.*>tests/h.h.* CPP-GUARD-MISSING.*= 2 issues")
     # The result of a function of the project ignored (C and C++), (void) accepted, a qualified call reported at its ::
     add_test(NAME Cli.UncheckedReturn
         COMMAND sh -c "d=$(mktemp -d) && printf 'int f(void);\\n\\nvoid g(void)\\n{\\n    f();\\n    (void)f();\\n    ::f();\\n}\\n' > $d/f.cpp && cd $d && $0 --rtk --r34 -c CPP-UNCHECKED-RETURN f.cpp; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
@@ -115,6 +130,11 @@ if(XSTYLE_PACKAGE_BIN AND NOT CMAKE_CROSSCOMPILING)
         COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f, g\\n\\nf:\\n    mov rbx, rdi\\n    ret\\n\\ng:\\n    sub rsp, 8\\n    mov [rsp], r12\\n    mov r12, rdi\\n    mov r12, [rsp]\\n    add rsp, 8\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-CALLEE-SAVED,ASM-STACK-RESTORE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
     )
     set_tests_properties(Cli.AsmCalleeSaved PROPERTIES PASS_REGULAR_EXPRESSION "6:5 ASM-CALLEE-SAVED.*rbx.*= 1 issues")
+    # Assembly frame: a ret only reached before the push rbp (jump of a macro of another function) not reported, one reached with rbp pushed is (jump, jump of a macro)
+    add_test(NAME Cli.AsmFramePaths
+        COMMAND sh -c "d=$(mktemp -d) && printf '%%macro check 1\\n    jz %%1\\n%%endmacro\\n\\nsection .text\\n    global f, g, h\\n    extern k\\n\\nf:\\n    check g.error\\n    jmp g\\n\\ng:\\n    push rbp\\n    mov rbp, rsp\\n    call k\\n    pop rbp\\n.exit:\\n    ret\\n.error:\\n    mov rax, -1\\n    ret\\n\\nh:\\n    push rbp\\n    mov rbp, rsp\\n    call k\\n    jz .a\\n    check .b\\n    pop rbp\\n    ret\\n.a:\\n    ret\\n.b:\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-FRAME,ASM-STACK-RESTORE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>
+    )
+    set_tests_properties(Cli.AsmFramePaths PROPERTIES PASS_REGULAR_EXPRESSION "33:5 ASM-STACK-RESTORE.*35:5 ASM-FRAME.*= 2 issues")
     # Assembly: instructions never run after a ret, ud2 after the exit syscall not reported
     add_test(NAME Cli.AsmUnreachable
         COMMAND sh -c "d=$(mktemp -d) && printf 'section .text\\n    global f, g\\n\\nf:\\n    mov eax, 60\\n    syscall\\n    ud2\\n\\ng:\\n    xor eax, eax\\n    ret\\n    mov eax, 1\\n    ret\\n' > $d/f.asm && $0 --rtk --r34 -c ASM-UNREACHABLE $d/f.asm; rm -rf $d; exit 0" $<TARGET_FILE:xstyle>

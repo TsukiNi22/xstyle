@@ -90,6 +90,7 @@ _cold xstyle::Files xstyle::Core::collect_(const xstyle::ProjectInfo& project, c
         if (!explicitFile && ignore.gitIgnored(path)) return; // ignored by git (checked when given as argument)
         if (!explicitFile && path.filename().string().starts_with("generated_")) return; // generated code
         if (std::filesystem::file_size(path, error) > MAX_FILE_SIZE || binary_file_(path)) return;
+        if (xstyle::lower(path.extension().string()) == ".h" && xstyle::header_language(path) == xstyle::Language::C) language = xstyle::Language::C; // also in a C++ project
         if (!this->_options.languages.empty() && std::find(this->_options.languages.begin(), this->_options.languages.end(), language) == this->_options.languages.end()) return;
         files.push_back({std::filesystem::absolute(path), language});
     };
@@ -125,12 +126,12 @@ _cold xstyle::Files xstyle::Core::collect_(const xstyle::ProjectInfo& project, c
         }
     }
 
-    // A .h is C when the project has C sources and no C++ ones (the whole project, else the files checked)
+    // A .h is C when the project has C / assembly sources and no C++ ones outside of its tests (the whole project, else the files checked)
     const bool hasC = std::any_of(files.begin(), files.end(), [](const std::pair<std::filesystem::path, xstyle::Language>& f) {return f.second == xstyle::Language::C;});
     const bool hasCpp = std::any_of(files.begin(), files.end(), [](const std::pair<std::filesystem::path, xstyle::Language>& f) {return f.second == xstyle::Language::Cpp && f.first.extension() != ".h";});
     if (project.cProject || (hasC && !hasCpp))
         for (std::pair<std::filesystem::path, xstyle::Language>& f: files)
-            if (f.first.extension() == ".h") f.second = xstyle::Language::C;
+            if (f.first.extension() == ".h" && !(project.cppTests && xstyle::header_language(f.first) == xstyle::Language::Cpp)) f.second = xstyle::Language::C;
     std::sort(files.begin(), files.end());
     files.erase(std::unique(files.begin(), files.end()), files.end());
     return files;

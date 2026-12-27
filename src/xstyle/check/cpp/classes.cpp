@@ -120,7 +120,7 @@ _hot static void init_colon_(const xstyle::SourceFile& file, const xstyle::Brace
         xstyle::check::replace_line(brace.openLine, line.substr(0, at) + "): " + line.substr(at + xstyle::length_of(match))));
 }
 
-// One-liner: {statement};
+// One-liner: {statement}; (C: {statement}, a ; after a function is not ISO C)
 _hot static void one_liner_(const xstyle::SourceFile& file, const xstyle::Brace& brace, xstyle::check::Issues& issues)
 {
     const std::vector<std::string>& code = file.getCode();
@@ -135,10 +135,10 @@ _hot static void one_liner_(const xstyle::SourceFile& file, const xstyle::Brace&
     // a comment only (an empty body): { /* Nothing */ }; else {statement};
     const bool note = xstyle::trim(body).starts_with("/*") && xstyle::trim(body).ends_with("*/");
     const std::string expected = note ? " " + xstyle::trim(body) + " " : xstyle::trim(body);
-    if (body == expected && semicolon) return;
-    issues.add(file, brace.openLine, brace.openColumn, "CPP-ONE-LINER", note ? "Empty body not written { /* Nothing */ };"
-        : "One-liner not written {statement};", "",
-        xstyle::check::replace_line(brace.openLine, line.substr(0, brace.openColumn + 1) + expected + "}" + (semicolon ? "" : ";") + line.substr(brace.closeColumn + 1)));
+    const bool ended = file.getLanguage() == xstyle::Language::Cpp;
+    if (body == expected && semicolon == ended) return;
+    issues.add(file, brace.openLine, brace.openColumn, "CPP-ONE-LINER", (note ? "Empty body not written { /* Nothing */ }" : "One-liner not written {statement}") + std::string(ended ? ";" : ""), "",
+        xstyle::check::replace_line(brace.openLine, line.substr(0, brace.openColumn + 1) + expected + (ended ? "};" : "}") + line.substr(brace.closeColumn + (semicolon ? 2 : 1))));
 }
 
 // Single statement function in a .cpp -> inline in the header

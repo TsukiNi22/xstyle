@@ -76,7 +76,7 @@ _hot void xstyle::check::cpp(const xstyle::SourceFile& file, const xstyle::Proje
     cxx::functions_(file, project, issues);
     cxx::returns_(file, project, issues);
     if (file.getLanguage() == xstyle::Language::Cpp) cxx::casts_(file, issues);
-    if (file.getLanguage() == xstyle::Language::Cpp) cxx::oneliners_(file, issues);
+    cxx::oneliners_(file, issues);
     cxx::header_(file, issues);
     if (file.isHeader()) cxx::guard_(file, issues);
     cxx::preprocessor_(file, issues);

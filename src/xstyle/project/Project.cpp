@@ -237,11 +237,19 @@ _cold static void declarations_(const std::filesystem::path& path, const xstyle:
     }
 }
 
+_cold _nodiscard static bool in_tests_(const std::filesystem::path& path, const std::filesystem::path& root)
+{
+    for (const std::filesystem::path& part: path.lexically_relative(root).parent_path())
+        if (part == "tests" || part == "test") return true;
+    return false;
+}
+
 _cold void xstyle::scan_sources(xstyle::ProjectInfo& project)
 {
     std::vector<std::pair<std::filesystem::path, xstyle::Language>> sources;
     std::size_t c = 0;
     std::size_t cpp = 0;
+    std::size_t cppTests = 0;
     std::size_t walked = 0;
     std::error_code error;
 
@@ -252,13 +260,15 @@ _cold void xstyle::scan_sources(xstyle::ProjectInfo& project)
             continue;
         }
         const xstyle::Language language = xstyle::language_of(it->path());
+        if (language == xstyle::Language::Asm) ++c; // called through C headers
         if (language != xstyle::Language::C && language != xstyle::Language::Cpp) continue;
         if (sources.size() < MAX_SCANNED_SOURCES && it->file_size(error) <= MAX_SCANNED_SIZE) sources.push_back({it->path(), language});
         if (xstyle::lower(it->path().extension().string()) == ".h") continue; // C or C++: what is decided here
         if (language == xstyle::Language::C) ++c;
-        if (language == xstyle::Language::Cpp) ++cpp;
+        if (language == xstyle::Language::Cpp) ++(in_tests_(it->path(), project.root) ? cppTests : cpp);
     }
     project.cProject = c > 0 && cpp == 0;
+    project.cppTests = cppTests > 0;
 
     // Their function declarations (a .h read as C or C++, its declarations are the same)
     for (const auto &[path, language]: sources) {
@@ -268,6 +278,49 @@ _cold void xstyle::scan_sources(xstyle::ProjectInfo& project)
             continue; // unreadable: its declarations are only missing
         }
     }
+}
+
+// Is a preprocessor line opening a condition on __cplusplus: 1 its lines are C++, -1 its lines are C (#ifndef), 0 another condition
+_cold _nodiscard static int cplusplus_condition_(const std::string& line)
+{
+    static const std::regex tested(R"(\b__cplusplus\b)");
+    static const std::regex negated(R"(^\s*#\s*(?:ifndef\b|if\s*!))");
+
+    if (!std::regex_search(line, tested)) return 0;
+    return std::regex_search(line, negated) ? -1 : 1;
+}
+
+_cold xstyle::Language xstyle::header_language(const std::filesystem::path& path)
+{
+    static const std::regex open(R"(^\s*#\s*if)");
+    static const std::regex other(R"(^\s*#\s*el)");
+    static const std::regex close(R"(^\s*#\s*endif\b)");
+    static const std::regex include(R"(^\s*#\s*include\s*(?:<[\w/]+>|[<"][^>"]+\.(?:hpp|hh|hxx|ipp|tpp)[>"]))"); // <vector>, "Name.hpp"
+    static const std::regex typedefType(R"(\btypedef\s+(?:struct|enum|union)\b)");
+    static const std::regex cpp(R"(::|\bconst\s+\w+\s*&|\[\[|\b(?:namespace|class|template|typename|using|constexpr|consteval|nullptr|operator|virtual|noexcept|friend|(?:static|const|reinterpret|dynamic)_cast)\b|\b(?:public|private|protected)\s*:|\benum\s+struct\b|\bextern\s*")");
+    const xstyle::SourceFile source(path, path.string(), xstyle::Language::Cpp);
+    const std::vector<std::string>& lines = source.getLines();
+    const std::vector<std::string>& code = source.getCode();
+    std::vector<int> conditions; // the ones open, see cplusplus_condition_
+    bool written = false; // for C
+
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        if (source.getInfo()[i].preprocessor) {
+            if (std::regex_search(code[i], open)) {
+                conditions.push_back(cplusplus_condition_(code[i]));
+                written = written || conditions.back() != 0;
+            } else if (std::regex_search(code[i], other) && !conditions.empty()) conditions.back() = -conditions.back();
+            else if (std::regex_search(code[i], close) && !conditions.empty()) conditions.pop_back();
+        }
+        if (std::find(conditions.begin(), conditions.end(), 1) != conditions.end()) continue; // C++ only part
+        if (source.getInfo()[i].preprocessor) {
+            if (!code[i].empty() && std::regex_search(lines[i], include)) return xstyle::Language::Cpp;
+            continue;
+        }
+        if (std::regex_search(code[i], cpp)) return xstyle::Language::Cpp;
+        written = written || std::regex_search(code[i], typedefType);
+    }
+    return written ? xstyle::Language::C : xstyle::Language::Other;
 }
 
 _cold xstyle::Language xstyle::language_of(const std::filesystem::path& path)

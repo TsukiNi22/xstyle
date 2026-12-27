@@ -57,8 +57,28 @@ _hot void usage_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
             issues.add(file, i, xstyle::start_of(match), "CPP-NULL", "NULL instead of nullptr", "", xstyle::check::replace_line(i, fixed));
         }
 
+        // C: nullptr -> NULL, auto / __auto_type
+        if (!cpp) {
+            static const std::regex nullPointer(R"(\bnullptr\b)");
+            static const std::regex deduced(R"(\b(?:auto|__auto_type)\b)");
+            if (line.find("nullptr") != std::string::npos && std::regex_search(line, match, nullPointer)) {
+                std::string fixed = lines[i];
+                std::vector<std::size_t> found;
+                for (std::sregex_iterator it(line.begin(), line.end(), nullPointer); it != std::sregex_iterator(); ++it)
+                    found.push_back(xstyle::start_of(*it));
+                while (!found.empty()) {
+                    fixed.replace(found.back(), std::string("nullptr").size(), "NULL");
+                    found.pop_back();
+                }
+                issues.add(file, i, xstyle::start_of(match), "C-NULL", "nullptr instead of NULL", "", xstyle::check::replace_line(i, fixed));
+            }
+            if (line.find("auto") != std::string::npos && std::regex_search(line, match, deduced))
+                issues.add(file, i, xstyle::start_of(match), "C-AUTO", match[0].str() + " instead of the explicit type", "write the type, even when it is long");
+            continue;
+        }
+
         // typedef A B; -> using B = A;
-        if (cpp && line.find("typedef") != std::string::npos && std::regex_search(line, match, typedefWord)) {
+        if (line.find("typedef") != std::string::npos && std::regex_search(line, match, typedefWord)) {
             std::smatch simple;
             const std::size_t column = xstyle::start_of(match);
             if (std::regex_match(lines[i], simple, typedefSimple) && simple[2].str().find_first_of("{}") == std::string::npos)
@@ -69,7 +89,7 @@ _hot void usage_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
         }
 
         // auto (iterators and structured bindings excepted)
-        if (!cpp || line.find("auto") == std::string::npos) continue;
+        if (line.find("auto") == std::string::npos) continue;
         for (std::sregex_iterator it(line.begin(), line.end(), autoWord); it != std::sregex_iterator(); ++it) {
             const std::size_t pos = xstyle::start_of(*it);
             const std::string after = line.substr(pos + 4);

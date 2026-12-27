@@ -1,7 +1,7 @@
 # xstyle
 
 > [!TIP]
-> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.8.2): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
+> Documentation [TsukiNi22/xstyle](https://tsukini22.github.io/xstyle/docs/) (v1.9.0): user guide, concepts, every option and rule (searchable, EN / FR) and the interactive project graph.
 
 Checker and fixer of my coding style, C++ first (`cpp-style`, `cpp-comments`, `cpp-class` layout, libutils
 usage), then C, assembly (NASM x86-64), Python, shell, Rust and the generic rules of every language. Each issue is printed with its file, line
@@ -359,7 +359,7 @@ The `LU-*` rules are enabled when libutils is **installed** (`/usr/include`, `/u
 | Language | Files | Rules |
 |---|---|---|
 | C++ | `.cpp .cc .cxx .hpp .hh .hxx .ipp .tpp .inl .h` | generic + `CPP-*` + `LU-*` (libutils installed and used) |
-| C | `.c` (+ `.h` of a project without C++ sources) | generic + `C-*` (the layout rules shared with the C++ under their own `C-` code, then the C rules) |
+| C | `.c` (+ `.h` of a C / assembly project without C++ sources outside of its tests, or written for C: `typedef struct`, `#ifdef __cplusplus`) | generic + `C-*` (the layout rules shared with the C++ under their own `C-` code, then the C rules) |
 | Assembly (NASM x86-64) | `.asm .nasm .s .S` | generic + `ASM-*` (a GAS file, AT&T or `.intel_syntax`: `ASM-HEADER` + generic only) |
 | Rust | `.rs` | generic + `RS-*` (tests: `#[cfg(test)]` module, `tests/`, `benches/`, `examples/` excepted for unwrap / panic) |
 | Python | `.py` | generic + `PY-*` |
@@ -452,6 +452,12 @@ Languages: `*` = every file checked.
 | `C-ORPHAN-GROUP` | negligible | auto | c | /* group */ label with nothing under it |
 | `C-UNCHECKED-RETURN` | minor | - | c | Result of a function returning a value ignored (functions of the project, libc / POSIX): use it or cast the call to (void) |
 | `C-TYPE-NAME` | major | - | c | struct / union / enum not in snake_case ending with _s / _u / _e, typedef not ending with _t, enum value not in UPPER_SNAKE |
+| `C-TYPEDEF` | minor | - | c | struct / union / enum of a header without its typedef (typedef struct x_s {...} x_t;) |
+| `C-MEMBER-NAME` | minor | - | c | Field of a struct / union not in snake_case |
+| `C-NULL` | major | auto | c | nullptr instead of NULL |
+| `C-AUTO` | major | - | c | auto / __auto_type, write the type |
+| `C-ONE-LINER` | negligible | auto | c | One-liner body of a header not written {statement} (an empty one: { /* Nothing */ }), no ; after it like in C++: not ISO C |
+| `C-ONELINER-ALIGN` | negligible | auto | c | One-liner functions of a group not aligned tight: their { right after the longest signature + 1 (lengths far apart: one column per level) |
 | `C-FUNC-NAME` | minor | - | c | Function, parameter or variable not in snake_case (global const: UPPER_SNAKE allowed) |
 | `C-PTR-CHECK` | minor | - | c | Pointer parameter of a non static function dereferenced (p->, p[, *p) before being checked (if (!ptr) return KO;) |
 | `C-FUNC-LENGTH` | minor | - | c | Function body longer than 40 lines of code (empty and comment lines not counted) |
@@ -477,7 +483,7 @@ Languages: `*` = every file checked.
 | `ASM-STACK-RESTORE` | unforgivable | - | asm | ret (or tail jmp) with rsp not back at its entry value (push / sub rsp not undone) or rbp changed and not restored |
 | `ASM-STACK-ALIGN` | major | - | asm | call with rsp not 16-byte aligned (System V: rsp + 8 is 16-aligned at the entry of a function, rsp at _start); the macros and constants of the %include files are followed |
 | `ASM-UNREACHABLE` | major | - | asm | Instructions never run: after ret / jmp / the exit syscall / a call that never returns, before the next label (ud2 / int3 / hlt / nop ignored) |
-| `ASM-FRAME` | major | - | asm | push rbp without pop rbp / leave before a ret, or pop rbp / leave without push rbp |
+| `ASM-FRAME` | major | - | asm | push rbp without pop rbp / leave before a ret reached after it (the jumps are followed), or pop rbp / leave without push rbp |
 | `ASM-FRAME-UNUSED` | negligible | - | asm | Stack frame (push rbp / mov rbp, rsp) of a function using no stack: no other push / pop, no call, no [rbp] / [rsp], rsp unchanged |
 | `ASM-SYSCALL-COMMENT` | minor | auto | asm | mov rax, N of a syscall without the comment of its name (; write), written by --fix |
 | `ASM-ZERO-XOR` | negligible | force | asm | mov reg, 0: xor reg, reg (shorter; the flags change: --force) |

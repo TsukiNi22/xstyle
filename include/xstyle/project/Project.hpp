@@ -38,6 +38,7 @@ namespace xstyle { // namespace start
 /* project */
 _cold _nodiscard xstyle::ProjectInfo detect_project(const std::filesystem::path& start);
 _cold _nodiscard xstyle::Language language_of(const std::filesystem::path& path);
+_cold _nodiscard xstyle::Language header_language(const std::filesystem::path& path); // of a .h from its content: Cpp (holds C++ outside of its __cplusplus parts), C (typedef struct / enum / union, or __cplusplus tested), Other (could be both)
 _cold _nodiscard bool skipped_directory(const std::string& name); // build*, hidden, vendored... never scanned
 _cold void scan_sources(xstyle::ProjectInfo& project); // C / C++ sources of the whole project (from its root)
 _hot void scan_scopes(const xstyle::SourceFile& source, xstyle::ProjectInfo& project); // namespaces, classes & static member functions of a file

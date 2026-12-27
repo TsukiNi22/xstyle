@@ -16,6 +16,7 @@ File Description:
 #include "xstyle/Tools.hpp"
 #include <unordered_set>
 #include <functional>
+#include <algorithm>
 #include <cctype>
 #include <regex>
 
@@ -108,6 +109,20 @@ _hot static void types_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         if (brace.header.starts_with("typedef") && brace.closeLine != NO_INDEX && std::regex_search(code[brace.closeLine], match, closing))
             typedef_(brace.closeLine, xstyle::start_of(match, 1), match[1].str());
 
+        // struct x_s {...}; of a header without its typedef (a .c: its typedef may be in the header, opaque type)
+        static const std::regex alone(R"(^(?:struct|union|enum)\s+(\w+)\s*$)");
+        static const std::regex ended(R"(^\s*\}[^;=,]*;)");
+        const bool nested = brace.parent != NO_INDEX && (braces[brace.parent].kind == xstyle::Scope::Struct || braces[brace.parent].kind == xstyle::Scope::Function);
+        if (file.isHeader() && !nested && brace.closeLine != NO_INDEX && std::regex_search(brace.header, match, alone) && std::regex_search(code[brace.closeLine], ended)) {
+            const std::string name = match[1].str();
+            const std::regex named("\\btypedef\\s+(?:const\\s+)?(?:struct|union|enum)\\s+" + name + "\\b");
+            if (std::none_of(code.begin(), code.end(), [&](const std::string& line) {return line.find("typedef") != std::string::npos && std::regex_search(line, named);})) {
+                const std::string base = to_snake_(name.size() > 2 && name[name.size() - 2] == '_' ? name.substr(0, name.size() - 2) : name);
+                const std::string head = xstyle::trim(brace.header);
+                issues.add(file, brace.headerLine, 0, "C-TYPEDEF", head + " without its typedef", "typedef " + head + " {...} " + base + "_t;");
+            }
+        }
+
         // enum values in UPPER_SNAKE
         if (brace.kind != xstyle::Scope::Enum || brace.closeLine == NO_INDEX) continue;
         for (std::size_t i = brace.openLine + 1; i < brace.closeLine; ++i) {
@@ -173,6 +188,30 @@ _hot static void names_(const xstyle::SourceFile& file, xstyle::check::Issues& i
         const std::string name = match[2].str();
         if (!info[i].inFunction && code[i].find("const") != std::string::npos && xstyle::is_constant_name(name)) continue; // global constant
         report(i, xstyle::start_of(match, 2), info[i].inFunction ? "Variable" : "Global", name);
+    }
+}
+
+// Fields of a struct / union: snake_case (int a, b[2]; unsigned c: 3; int (*call)(void);)
+_hot static void fields_(const xstyle::SourceFile& file, xstyle::check::Issues& issues)
+{
+    static const std::regex functionPointer(R"(\(\s*\*\s*(?:const\s+)?(\w+)\s*(?:\[[^\]]*\]\s*)?\))");
+    static const std::regex last(R"((\w+)\s*(?:\[[^\]]*\]\s*)*(?::\s*\w+\s*)?$)");
+    const std::vector<std::string>& code = file.getCode();
+    const std::vector<xstyle::LineInfo>& info = file.getInfo();
+
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        const std::string line = xstyle::trim(code[i]);
+        if (info[i].preprocessor || info[i].parenDepth > 0 || !line.ends_with(";") || line.find_first_of("{}") != std::string::npos) continue;
+        if (file.scopeAt(i) != xstyle::Scope::Struct) continue;
+        std::vector<std::string> names;
+        std::smatch match;
+        if (std::regex_search(line, match, functionPointer)) names.push_back(match[1].str());
+        else if (line.find('(') == std::string::npos)
+            for (const std::string& part: xstyle::split_list(line.substr(0, line.size() - 1) + ")", 0))
+                if (const std::string text = xstyle::trim(part); std::regex_search(text, match, last)) names.push_back(match[1].str());
+        for (const std::string& name: names)
+            if (!snake_(name) && !keyword_(name))
+                issues.add(file, i, code[i].rfind(name), "C-MEMBER-NAME", "Field " + name + " not in snake_case", "rename it " + to_snake_(name));
     }
 }
 
@@ -260,6 +299,7 @@ _hot void xstyle::check::c(const xstyle::SourceFile& file, xstyle::check::Issues
 {
     types_(file, issues);
     names_(file, issues);
+    fields_(file, issues);
     if (!file.isHeader()) pointers_(file, issues);
     sizes_(file, issues);
 }
