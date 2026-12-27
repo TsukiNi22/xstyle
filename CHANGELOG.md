@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v1.9.0 - 2026-12-27
+### Changed
+- C headers: a `.h` is C in a project of C / assembly sources whose only C++ ones are in its `tests/` (`test/`), and in any project when it is written for C (`typedef struct` / `enum` / `union` or `__cplusplus` tested, no C++ outside of its `#ifdef __cplusplus` parts): `C-*` rules instead of the `CPP-*` ones, their `ignore` comments have to be renamed (`CPP-GUARD-MISSING` -> `C-GUARD-MISSING`) or removed
+
+### Fixed
+- `ASM-FRAME`: a `ret` that no path reaches with `rbp` pushed (an `.error` label only jumped to before the `push rbp`, by a macro of another function...) is no more reported, the jumps of the macros are followed
+- `CPP-TYPEDEF` / `CPP-CLASS-NAME` reported on the C headers of an assembly library
+- `CPP-ONE-LINER` reported on the C files, asking for a `;` after the function (not ISO C)
+
+### Added
+- C versions of C++ rules: `C-TYPEDEF` (type of a header without its `typedef ... x_t`), `C-MEMBER-NAME` (fields in snake_case), `C-NULL` (`nullptr` -> `NULL`), `C-AUTO` (`auto` / `__auto_type`), `C-ONE-LINER` (`{statement}` without `;`) and `C-ONELINER-ALIGN`
+
 ## v1.8.2 - 2026-12-26
 ### Changed
 - `ASM-INDENT`: the items without label under a data label (a table) may be indented one level more than it (4 or 8 spaces, all of them like the first one), `--fix` no more moves them back
