@@ -129,7 +129,7 @@ _hot std::unordered_set<std::string> noreturn_(const std::vector<AsmLine>& lines
 _hot void unreachable_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const Constants& constants, const std::unordered_set<std::string>& noreturn,
     xstyle::check::Issues& issues);
 _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<AsmFunction>& functions, const Constants& constants,
-    const std::unordered_set<std::string>& noreturn, const std::set<std::size_t>& restored, xstyle::check::Issues& issues);
+    const std::unordered_set<std::string>& noreturn, const Macros& macros, const std::set<std::size_t>& restored, xstyle::check::Issues& issues);
 
 } // namespace end
 #endif /* ASM_H */

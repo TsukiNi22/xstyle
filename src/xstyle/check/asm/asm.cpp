@@ -39,7 +39,10 @@ _hot void xstyle::check::assembly(const xstyle::SourceFile& file, xstyle::check:
     const std::vector<nasm::AsmFunction> functions = nasm::names_(file, lines, issues);
     const std::unordered_set<std::string> noreturn = nasm::noreturn_(lines, functions, constants);
     const std::set<std::size_t> restored = nasm::stack_(file, lines, functions, constants, included.macros, noreturn, issues);
+    nasm::Macros macros = included.macros; // the ones of the file win
+    for (auto &[name, body]: nasm::macros_(lines))
+        macros[name] = std::move(body);
     nasm::unreachable_(file, lines, constants, noreturn, issues);
-    nasm::functions_(file, lines, functions, constants, noreturn, restored, issues);
+    nasm::functions_(file, lines, functions, constants, noreturn, macros, restored, issues);
     nasm::instructions_(file, lines, issues);
 }

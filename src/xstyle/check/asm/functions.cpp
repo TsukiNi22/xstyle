@@ -13,6 +13,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xstyle/check/asm/Asm.hpp"
 #include "xstyle/Tools.hpp"
+#include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
 #include <regex>
@@ -215,19 +216,79 @@ _hot static void frame_without_push_(const xstyle::SourceFile& file, const std::
         }
 }
 
+_hot _nodiscard static bool frame_push_(const AsmLine& line)
+{
+    return line.mnemonic == "enter" || (line.mnemonic == "push" && !line.operands.empty() && family_(line.operands[0]) == "rbp");
+}
+
+_hot _nodiscard static bool frame_pop_(const AsmLine& line)
+{
+    return line.mnemonic == "leave" || (line.mnemonic == "pop" && !line.operands.empty() && family_(line.operands[0]) == "rbp");
+}
+
+// The labels an instruction jumps to, the ones of the macro it calls too ("" for a target not known: jmp rax)
+_hot static void jumps_(const AsmLine& line, const Macros& macros, std::set<std::string>& targets, const std::size_t depth)
+{
+    static constexpr std::size_t MACRO_DEPTH = 16; // a macro using itself: not followed deeper
+
+    if (jump_(line.mnemonic)) targets.insert(line.operands.empty() ? "" : target_(line.operands.back()));
+    if (depth >= MACRO_DEPTH || !macros.contains(line.mnemonic)) return;
+    for (AsmLine inner: macros.at(line.mnemonic)) {
+        for (std::string& op: inner.operands) // %1: the argument given
+            for (std::size_t a = 0; a < line.operands.size(); ++a)
+                if (xstyle::trim(op) == "%" + std::to_string(a + 1)) op = line.operands[a];
+        jumps_(inner, macros, targets, depth + 1);
+    }
+}
+
+// The instructions (positions in body) a path reaches between a push rbp and its pop rbp / leave
+_hot static std::set<std::size_t> framed_(const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body, const AsmFunction& function, const Macros& macros)
+{
+    std::unordered_map<std::string, std::size_t> labels; // label -> its first instruction
+    std::vector<std::size_t> work;
+    std::set<std::size_t> framed;
+    bool followed = true; // conditional assembly: the lines run are not known, every instruction is kept
+
+    for (std::size_t i = function.start; i < function.end; ++i) {
+        const AsmLine& line = lines[i];
+        if (line.macro) continue;
+        if (line.kind == Kind::Preprocessor && (line.word.starts_with("%if") || line.word.starts_with("%el") || line.word == "%rep")) followed = false;
+        const std::size_t at = static_cast<std::size_t>(std::lower_bound(body.begin(), body.end(), i) - body.begin());
+        if (line.kind != Kind::Code || line.label.empty() || at >= body.size()) continue;
+        labels[line.label] = at;
+        if (line.label.starts_with(".")) labels[function.name + line.label] = at;
+    }
+    for (std::size_t b = 0; b < body.size(); ++b) {
+        if (!followed) framed.insert(b);
+        else if (frame_push_(lines[body[b]])) work.push_back(b + 1);
+    }
+    while (!work.empty()) {
+        const std::size_t b = work.back();
+        work.pop_back();
+        if (b >= body.size() || frame_pop_(lines[body[b]]) || !framed.insert(b).second) continue;
+        std::set<std::string> targets;
+        jumps_(lines[body[b]], macros, targets, 0);
+        for (const auto &[label, at]: labels)
+            if (targets.contains(label) || targets.contains("")) work.push_back(at);
+        if (!terminal_(lines[body[b]].mnemonic)) work.push_back(b + 1);
+    }
+    return framed;
+}
+
 // A frame: pop rbp / leave before each ret, a frame not needed
 _hot static void frame_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<std::size_t>& body, const AsmFunction& function,
-    const FunctionUse& use, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
+    const FunctionUse& use, const Macros& macros, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
 {
     const std::size_t framePush = use.framePush;
+    const std::set<std::size_t> framed = framed_(lines, body, function, macros);
 
     for (std::size_t b = 0; b < body.size(); ++b) {
-        if (!lines[body[b]].mnemonic.starts_with("ret") || restored.contains(body[b])) continue;
+        if (!lines[body[b]].mnemonic.starts_with("ret") || restored.contains(body[b]) || !framed.contains(b)) continue; // no path with rbp pushed
         bool found = false;
         for (std::size_t k = b; k-- > 0;) {
             const AsmLine& previous = lines[body[k]];
             if (body[k] == framePush || terminal_(previous.mnemonic)) break;
-            if (previous.mnemonic == "leave" || (previous.mnemonic == "pop" && !previous.operands.empty() && family_(previous.operands[0]) == "rbp")) {
+            if (frame_pop_(previous)) {
                 found = true;
                 break;
             }
@@ -274,7 +335,7 @@ _hot static void registers_comment_(const xstyle::SourceFile& file, const std::v
 
 /* checks: functions */
 _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>& lines, const std::vector<AsmFunction>& functions, const Constants& constants,
-    const std::unordered_set<std::string>& noreturn, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
+    const std::unordered_set<std::string>& noreturn, const Macros& macros, const std::set<std::size_t>& restored, xstyle::check::Issues& issues)
 {
     for (std::size_t f = 0; f < functions.size(); ++f) {
         const AsmFunction& function = functions[f];
@@ -286,7 +347,7 @@ _hot void functions_(const xstyle::SourceFile& file, const std::vector<AsmLine>&
         // Stack frame: push rbp ... pop rbp / leave before each ret
         const FunctionUse use = function_use_(lines, body);
         if (use.framePush == NO_INDEX) frame_without_push_(file, lines, body, function, issues);
-        else frame_(file, lines, body, function, use, restored, issues);
+        else frame_(file, lines, body, function, use, macros, restored, issues);
 
         // Fall through: the last instruction never continues into the next function
         const AsmLine& last = lines[body.back()];
